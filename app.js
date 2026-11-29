@@ -55,6 +55,121 @@ const powerPoints=[
 function heroPoints() {
  return '<div class="hero-frame hero-overlay"><ul class="hero-scene" aria-label="How the hydrogen hybrid system works">' + powerPoints.map(p=>'<li class="point'+(p.flip?' flip':'')+'" style="left:'+p.x+'%;top:'+p.y+'%;--wire:'+p.wire+'px"><div class="point-card">'+icon(p.symbol)+'<span><strong>'+p.title+'</strong><small>'+p.text+'</small></span></div></li>').join('') + '</ul></div>';
 }
+// "Why hydrogen" copy follows the company content document.
+const flightStates=[
+ {key:'lift',symbol:'battery-charging',title:'Battery buffer for lift',text:'Take-off and landing need a short burst of high power. A small battery supplies it, then recharges from the fuel cell in flight.'},
+ {key:'cruise',symbol:'zap',title:'Fuel cell for cruise',text:'The fuel cell supplies steady power for long forward flight on the wing.'},
+ {key:'range',symbol:'plane',title:'Fixed wing for range',text:'After take-off, the aircraft flies on its wing like a plane, which uses far less energy than hovering.'}
+];
+function whySection() {
+ const row=(cls,mark,name,note,tag)=>'<li class="why-row '+cls+'"><div class="why-name"><h3>'+mark+name+'</h3><p>'+note+'</p></div><div class="why-track"><span class="why-bar" aria-hidden="true"></span><b>'+tag+'</b></div></li>';
+ const steps=flightStates.map(s=>'<li data-step="'+s.key+'">'+icon(s.symbol)+'<span>'+s.title+'</span><i aria-hidden="true"></i></li>').join('');
+ const texts=flightStates.map(s=>'<p data-text-for="'+s.key+'"><strong>'+s.title+'.</strong> '+s.text+'</p>').join('');
+ // the same flight in two shapes: wide for desktop, compact so labels stay readable on phones
+ const flightPath=(cls,w,x1,x2,top,labels,range)=>'<svg class="'+cls+'" viewBox="0 0 '+w+' 260" aria-hidden="true"><line class="why-ground" x1="0" y1="214" x2="'+w+'" y2="214"/>'
+  +'<path class="why-route" d="M'+x1+' 214V'+(top+52)+'Q'+x1+' '+top+' '+(x1+62)+' '+top+'H'+x2+'"/>'
+  +'<path class="why-trail" d="M'+x1+' 214V'+(top+52)+'Q'+x1+' '+top+' '+(x1+62)+' '+top+'H'+x2+'"/>'+range+labels+'</svg>';
+ const wide=flightPath('why-wide',1096,190,906,78,'<text x="212" y="238">Vertical take-off</text><text x="560" y="132" text-anchor="middle">Forward cruise</text>',
+  '<g class="why-range"><path d="M340 34H760M340 24V44M760 24V44"/><text x="550" y="20" text-anchor="middle">Wing carries the aircraft</text></g>');
+ const compact=flightPath('why-compact',360,74,300,82,'<text x="88" y="238">Vertical take-off</text><text x="206" y="134" text-anchor="middle">Forward cruise</text>',
+  '<g class="why-range"><path d="M96 30H264M96 22V38M264 22V38"/><text x="180" y="16" text-anchor="middle">Wing carries the aircraft</text></g>');
+ const benefit=(symbol,name,text)=>'<li>'+icon(symbol)+'<h3>'+name+'</h3><p>'+text+'</p></li>';
+ return '<section class="why-section" id="hydrogen" aria-labelledby="why-title"><div class="why-wrap">'
+ +'<h2 id="why-title">More time in the air</h2><p class="why-lead">Battery drones are simple to build, but a battery carries limited energy for its weight. A hydrogen fuel cell drives the same electric motors, and the stored energy lasts several times longer.</p>'
+ +'<div class="why-compare" data-reveal><ul aria-label="Endurance comparison">'
+ +row('battery',icon('battery'),'Battery drone','With a useful sensor, most fly an hour or less.','1 hour or less')
+ +row('petrol',icon('fuel'),'Petrol-engine drone','Noisy, runs hot, needs engine maintenance.','Longer, no figure')
+ +row('hydrogen','<span class="why-h2" aria-hidden="true">H&#8322;</span>','Hydrogen RJS-H1','With a 5 kg payload. No combustion, no moving engine.','Up to 5 hours')
+ +'</ul><div class="why-axis" aria-hidden="true"><div><span>0</span><span>1 h</span><span>2 h</span><span>3 h</span><span>4 h</span><span>5 h</span></div></div></div>'
+ +'<div class="why-flight" data-state="cruise"><div class="why-flight-head"><h3>How the hybrid system works</h3><p>Hydrogen from an onboard cylinder combines with oxygen from the air inside a PEM fuel cell. This produces electricity, water vapour and a small amount of heat.</p></div>'
+ +'<div class="why-scroll"><div class="why-pin"><ol class="why-steps">'+steps+'</ol><div class="why-stage">'+wide+compact+'<div class="why-mover" aria-hidden="true"><div class="why-craft" data-preview="vtol"></div></div></div><div class="why-explain">'+texts+'</div></div><div class="why-spacer" aria-hidden="true"></div></div></div>'
+ +'<ul class="why-benefits">'
+ +benefit('volume-1','Low signature','Electric motors and no exhaust flame: quieter and cooler than an engine-driven drone of the same size.')
+ +benefit('repeat','Fast turnaround','A hydrogen cylinder is swapped in minutes. Recharging a large battery pack takes hours.')
+ +benefit('wrench','Simple maintenance','A fuel cell has no pistons, carburettor or spark plugs to service.')
+ +'</ul></div>'
+ +'<div class="why-safety"><div class="why-wrap">'+icon('shield-check')+'<div><h3>Hydrogen safety</h3><p>Every fuel system is leak-tested before it leaves the factory. Our ground-handling procedures come from the gas-plant safety practice of our parent company.</p></div><a href="#/company">Our gas-engineering story'+icon('arrow-right')+'</a></div></div></section>';
+}
+let flightCleanup;
+// Scrolling flies the aircraft. Without room to pin, or with reduced motion, the story stays static and complete.
+function mountFlight() {
+ flightCleanup?.();flightCleanup=null;
+ const root=main.querySelector('.why-flight');
+ if(!root)return;
+ const pin=root.querySelector('.why-pin'),track=root.querySelector('.why-scroll'),spacer=root.querySelector('.why-spacer'),mover=root.querySelector('.why-mover'),bars=[...root.querySelectorAll('.why-steps i')];
+ const head=root.querySelector('.why-flight-head');
+ const marks=[0,.34,.68,1];
+ let svg,trail,total,stops,stickyTop=0,shown=-1,target=0,frame=0;
+ function paint(p){
+  const part=p<marks[1]?0:p<marks[2]?1:2;
+  const local=(p-marks[part])/(marks[part+1]-marks[part]);
+  const length=stops[part]+(stops[part+1]-stops[part])*local;
+  const point=trail.getPointAtLength(length),box=svg.viewBox.baseVal;
+  mover.style.transform='translate('+(point.x/box.width*100)+'%,'+(point.y/box.height*100)+'%)';
+  trail.style.strokeDashoffset=total-length;
+  bars.forEach((bar,i)=>bar.style.transform='scaleX('+(i<part?1:i>part?0:Math.max(0,Math.min(1,local)))+')');
+  root.dataset.state=flightStates[part].key;
+ }
+ function glide(){
+  shown+=(target-shown)*.16;
+  if(Math.abs(target-shown)<.001)shown=target;
+  paint(shown);
+  frame=shown===target?0:requestAnimationFrame(glide);
+ }
+ function onScroll(){
+  if(!root.classList.contains('pinned'))return;
+  const distance=track.offsetHeight-pin.offsetHeight;
+  target=Math.max(0,Math.min(1,(stickyTop-track.getBoundingClientRect().top)/distance));
+  if(shown<0){shown=target;paint(shown);}
+  else if(!frame)frame=requestAnimationFrame(glide);
+ }
+ function layout(){
+  cancelAnimationFrame(frame);frame=0;shown=-1;
+  root.classList.toggle('pinned',!reduceMotion.matches);
+  const room=innerHeight-header.offsetHeight;
+  // keep the heading on screen with the flight when there is height for both
+  if(root.classList.contains('pinned'))pin.prepend(head);else track.before(head);
+  if(pin.offsetHeight>room-8)track.before(head);
+  if(pin.offsetHeight>room-8)root.classList.remove('pinned');
+  svg=root.querySelector(innerWidth>900?'.why-wide':'.why-compact');
+  trail=svg.querySelector('.why-trail');
+  total=trail.getTotalLength();
+  const climb=trail.getPointAtLength(0).y-trail.getPointAtLength(total).y;
+  const liftEnd=climb-52+96;
+  stops=[0,liftEnd,liftEnd+(total-liftEnd)*.5,total*.97];
+  trail.style.strokeDasharray=total;
+  if(root.classList.contains('pinned')){
+   stickyTop=header.offsetHeight+Math.max(4,(room-pin.offsetHeight)/2);
+   pin.style.top=stickyTop+'px';
+   spacer.style.height=Math.round(innerHeight*1.7)+'px';
+   onScroll();
+  } else {
+   pin.style.top='';spacer.style.height='';
+   paint(.5);
+   trail.style.strokeDashoffset=0;
+  }
+ }
+ let width=innerWidth,height=innerHeight;
+ // phone browser bars change the height a little while scrolling; ignore that
+ function onResize(){if(innerWidth===width&&Math.abs(innerHeight-height)<120)return;width=innerWidth;height=innerHeight;layout();}
+ window.addEventListener('scroll',onScroll,{passive:true});
+ window.addEventListener('resize',onResize);
+ reduceMotion.addEventListener('change',layout);
+ layout();
+ document.fonts?.ready.then(()=>{if(root.isConnected)layout();});
+ flightCleanup=()=>{cancelAnimationFrame(frame);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);reduceMotion.removeEventListener('change',layout);};
+}
+let revealObserver;
+// content is visible by default; it is only held back when it can be revealed again
+function revealOnScroll() {
+ revealObserver?.disconnect();
+ if(reduceMotion.matches||!window.IntersectionObserver)return;
+ revealObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+  if(!entry.isIntersecting)return;
+  entry.target.classList.add('in');revealObserver.unobserve(entry.target);
+ }),{threshold:.3});
+ main.querySelectorAll('[data-reveal]').forEach(node=>{node.classList.add('will-reveal');revealObserver.observe(node);});
+}
 function home() {
  const missionNodes=rajasMissions.map(([title],i)=>'<button class="mission-node pos-'+i+'" data-mission="'+i+'" aria-expanded="false"><span>'+title+'</span><b>+</b></button>').join('');
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
@@ -73,7 +188,7 @@ function home() {
  '<a class="btn hero-3d-link" href="#/systems/rjs-h1/configuration">View RJS-H1 in 3D'+icon('rotate-3d')+'</a>' +
  floating('Why hydrogen','a cleaner, longer-endurance advantage','data-scroll="hydrogen"') +
  '</section>' +
- '<section class="hydrogen grid-paper" id="hydrogen"><div class="grid-overlay" aria-hidden="true"></div><div class="trace trace-a" aria-hidden="true"></div><div class="trace trace-b" aria-hidden="true"></div><div class="hydrogen-copy"><p class="orange-rule">RAJ develops hydrogen-powered unmanned systems that deliver extended endurance, higher payload flexibility, and a lower environmental footprint, aligned with India’s self-reliant defence and aerospace goals.</p><p>Our hydrogen platforms combine proven airframe design, advanced propulsion integration, and mission-specific modularity for real-world defence and surveillance needs.</p></div><div class="hydrogen-side"><i class="down" aria-hidden="true"></i><strong>Sustainable systems.<br>Operationally proven.<br>Built in India.</strong></div>' + button('Read more about our approach','data-panel="approach"') + '</section>' +
+ whySection() +
  '<section class="home-systems grid-paper" id="systems"><div class="section-heading"><h2>Our systems</h2><p>mission-ready platforms</p></div><div class="home-cards">' + smallCard(systems[0]) + '<div class="orange-card"><div>RJS-H1' + icon('plane') + '</div><nav><a href="#/systems/rjs-h1">Overview</a><button data-panel="rjs-h1">Key features</button><a href="#/systems/rjs-h1/configuration">Explore in 3D</a></nav></div>' + smallCard(systems[1]) + '</div></section>' +
  '<section class="fleet-showcase" id="fleet-showcase" aria-labelledby="showcase-heading">' +
  '<div class="showcase-head"><h2 id="showcase-heading">Hydrogen Unmanned Systems</h2><p>RAJ Defence &amp; Aerospace delivers mission-oriented hydrogen platforms built in India for long-endurance ISR, heavy-lift, and multi-domain readiness.</p></div>' +
@@ -407,6 +522,27 @@ function render(){
  window.scrollTo({top:0,behavior:'instant'});
  movePill();updateHeader();
  animatePage();
+ revealOnScroll();
+ mountFlight();
+}
+let copyTimer;
+async function copyText(button){
+ const value=button.dataset.copy;
+ let done=false;
+ try{await navigator.clipboard.writeText(value);done=true;}
+ catch{
+  // the clipboard API is unavailable over plain http, such as a phone on the local network
+  const field=document.createElement('textarea');
+  field.value=value;field.setAttribute('readonly','');field.style.cssText='position:fixed;opacity:0';
+  document.body.append(field);field.select();
+  done=document.execCommand('copy');
+  field.remove();button.focus({preventScroll:true});
+ }
+ button.classList.toggle('copied',done);
+ button.querySelector('.ft-copy-text').textContent=done?'Copied':'Not copied';
+ document.getElementById('ft-copy-status').textContent=done?'Email address copied':'Could not copy. Select the email address instead.';
+ clearTimeout(copyTimer);
+ copyTimer=setTimeout(()=>{button.classList.remove('copied');button.querySelector('.ft-copy-text').textContent='Copy';document.getElementById('ft-copy-status').textContent='';},2200);
 }
 document.addEventListener('click',event=>{
  const node=event.target.closest('button,a');
@@ -415,6 +551,8 @@ document.addEventListener('click',event=>{
  else if(node===menu){const opened=header.classList.toggle('open');document.body.classList.toggle('menu-open',opened);menu.setAttribute('aria-expanded',String(opened));menu.setAttribute('aria-label',opened?'Close navigation':'Open navigation');}
  else if(node.hasAttribute('data-dismiss'))dialog.close();
  else if(node.dataset.panel)panel(node.dataset.panel);
+ else if(node.dataset.copy)copyText(node);
+ else if(node.hasAttribute('data-top')){window.scrollTo({top:0,behavior:reduceMotion.matches?'instant':'smooth'});main.focus({preventScroll:true});}
  else if(node.dataset.film)showFilm(node.dataset.film);
  else if(node.dataset.scroll)document.getElementById(node.dataset.scroll)?.scrollIntoView({behavior:reduceMotion.matches?'instant':'smooth',block:'start'});
  else if(node.hasAttribute('data-spot'))setSpot(Number(node.dataset.spot));
