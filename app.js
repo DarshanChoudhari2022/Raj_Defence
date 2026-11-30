@@ -175,8 +175,8 @@ function home() {
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
  const portraitHero=window.matchMedia('(max-width:900px) and (orientation:portrait)');
- const heroSrc=portraitHero.matches?'assets/hero-film-mobile.mp4':'assets/hero-film.mp4';
- const heroPoster=portraitHero.matches?'assets/hero-film-mobile-poster.webp':'assets/hero-film-poster.webp';
+ const heroSrc=portraitHero.matches?'assets/hero-film-mobile.mp4?v=2':'assets/hero-film.mp4?v=2';
+ const heroPoster=portraitHero.matches?'assets/hero-film-mobile-poster.webp?v=2':'assets/hero-film-poster.webp?v=2';
  return '<section class="hero hero-with-video" aria-labelledby="hero-title">' +
  '<div class="hero-frame"><div class="hero-scene"><video class="backdrop hero-video" muted loop playsinline preload="metadata" poster="'+heroPoster+'" aria-hidden="true"><source src="'+heroSrc+'" type="video/mp4"></video></div></div>' +
  '<div class="hero-shade" aria-hidden="true"></div>' +
@@ -506,8 +506,8 @@ function mountHeroVideo(){
  }
  function syncSource(){
   const mobile=portraitQuery.matches;
-  const nextSrc=mobile?'assets/hero-film-mobile.mp4':'assets/hero-film.mp4';
-  const nextPoster=mobile?'assets/hero-film-mobile-poster.webp':'assets/hero-film-poster.webp';
+  const nextSrc=mobile?'assets/hero-film-mobile.mp4?v=2':'assets/hero-film.mp4?v=2';
+  const nextPoster=mobile?'assets/hero-film-mobile-poster.webp?v=2':'assets/hero-film-poster.webp?v=2';
   if(source.getAttribute('src')!==nextSrc){
    const wasPlaying=!video.paused;
    source.setAttribute('src',nextSrc);
