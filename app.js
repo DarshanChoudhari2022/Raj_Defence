@@ -46,15 +46,6 @@ const timelinePhases=[
  ['PHASE 05','MULTI-DOMAIN EXPANSION','Maritime deck-launched UAV, air-independent fuel-cell UUV, Hydrogen ISR, and Loitering Munition programmes.'],
  ['PHASE 06','NEXT-GEN DEVELOPMENT','100 kg Heavy-Lift Hydrogen VTOL logistics aircraft and rapid-launch Counter-Drone Interceptor UAV.']
 ];
-// Positions are fractions of the hero photo and are illustrative. Update them when the photo changes.
-const powerPoints=[
- {x:60,y:73,wire:130,flip:true,symbol:'zap',title:'Fuel cell for cruise',text:'Steady power in forward flight'},
- {x:68.1,y:64.8,wire:186,symbol:'battery-charging',title:'Battery buffer for lift',text:'Powers vertical take-off'},
- {x:86.8,y:72.6,wire:162,flip:true,symbol:'plane',title:'Fixed wing for range',text:'Less energy than hovering'}
-];
-function heroPoints() {
- return '<div class="hero-frame hero-overlay"><ul class="hero-scene" aria-label="How the hydrogen hybrid system works">' + powerPoints.map(p=>'<li class="point'+(p.flip?' flip':'')+'" style="left:'+p.x+'%;top:'+p.y+'%;--wire:'+p.wire+'px"><div class="point-card">'+icon(p.symbol)+'<span><strong>'+p.title+'</strong><small>'+p.text+'</small></span></div></li>').join('') + '</ul></div>';
-}
 // "Why hydrogen" copy follows the company content document.
 const flightStates=[
  {key:'lift',symbol:'battery-charging',title:'Battery buffer for lift',text:'Take-off and landing need a short burst of high power. A small battery supplies it, then recharges from the fuel cell in flight.'},
@@ -174,18 +165,15 @@ function home() {
  const missionNodes=rajasMissions.map(([title],i)=>'<button class="mission-node pos-'+i+'" data-mission="'+i+'" aria-expanded="false"><span>'+title+'</span><b>+</b></button>').join('');
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
- return '<section class="hero" aria-labelledby="hero-title">' +
- '<div class="hero-frame"><div class="hero-scene">' + image('hero',mediaNames.hero,'backdrop') + '</div></div>' +
- '<div class="hero-shade" aria-hidden="true"></div>' +
- '<div class="hero-copy"><div class="marked">' + marker + '<div>' +
- '<h1 id="hero-title"><span class="line"><span>Hydrogen-powered</span></span><span class="line"><span>unmanned systems.</span></span><span class="line"><span>Built in India.</span></span></h1>' +
+ return '<section class="vhero" aria-labelledby="hero-title">' +
+ '<video class="vhero-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><div class="vhero-shade" aria-hidden="true"></div>' +
+ '<button type="button" class="vhero-toggle" data-video-toggle aria-label="Play background video"><span class="vhero-icon-play">'+icon('play')+'</span><span class="vhero-icon-pause">'+icon('pause')+'</span></button>' +
+ '<div class="vhero-copy"><span class="vhero-mark" aria-hidden="true"></span>' +
+ '<h1 id="hero-title"><span class="line"><span>Hydrogen-powered</span></span> <span class="line"><span>unmanned systems.</span></span> <span class="line accent"><span>Built in India.</span></span></h1>' +
  '<p>Raj Defence and Aerospace designs and manufactures long-endurance hydrogen fuel-cell drones for the armed forces, central armed police forces and homeland security agencies.</p>' +
- '</div></div>' +
- '<div class="hero-actions"><a class="btn btn-primary" href="#/contact">Request a briefing'+icon('arrow-right')+'</a><button class="btn btn-ghost" data-panel="capability">'+icon('file-text')+'Capability statement</button></div>' +
- play('overview','Watch overview') +
- '</div>' +
- heroPoints() +
- '<a class="btn hero-3d-link" href="#/systems/rjs-h1/configuration">View RJS-H1 in 3D'+icon('rotate-3d')+'</a>' +
+ '<div class="vhero-actions"><a class="vh-btn vh-primary" href="#/contact">Request a briefing'+icon('arrow-right')+'</a><button type="button" class="vh-btn vh-ghost" data-panel="capability">'+icon('file-text')+'Capability statement</button></div>' +
+ '<div class="vhero-links"><button type="button" class="vh-link" data-film="overview"><span>'+icon('play')+'</span>Watch overview</button><a class="vh-link" href="#/systems/rjs-h1/configuration"><span>'+icon('rotate-3d')+'</span>View RJS-H1 in 3D</a></div></div>' +
+ '<ul class="vhero-power" aria-label="How the hydrogen hybrid system works"><li>'+icon('zap')+'Fuel cell for cruise</li><li>'+icon('battery-charging')+'Battery buffer for lift</li><li>'+icon('plane')+'Fixed wing for range</li></ul>' +
  floating('Why hydrogen','a cleaner, longer-endurance advantage','data-scroll="hydrogen"') +
  '</section>' +
  whySection() +
@@ -436,7 +424,7 @@ function animatePage(){
  if(!window.gsap || reduceMotion.matches)return;
  gsap.registerPlugin(ScrollTrigger);
  motionContext=gsap.context(()=>{
-   if (main.querySelector('.hero')) animateHero();
+   if (main.querySelector('.vhero')) animateHero();
    const headings = main.querySelectorAll('.inner-copy h1, .contact h1, .config-copy h1');
    const paragraphs = main.querySelectorAll('.inner-copy p, .contact .marked p');
    if (headings.length) gsap.from(headings,{opacity:0,y:18,duration:.75,stagger:.09,ease:'power3.out'});
@@ -470,21 +458,61 @@ function scrambleText(el, duration=1100, delay=0){
  requestAnimationFrame(frame);
 }
 function animateHero(){
- const lines=main.querySelectorAll('.hero h1 .line>span');
- lines.forEach((span,i)=>scrambleText(span,950,i*140));
- const sub=main.querySelector('.hero-copy p');
- if(sub){
-  sub.style.height=sub.offsetHeight+'px';sub.style.overflow='hidden';
-  scrambleText(sub,1200,260);
-  setTimeout(()=>{sub.style.height='';sub.style.overflow='';},1600);
+ const timeline=gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}});
+ // the letter scramble only suits left-aligned text; centred text on phones would jitter
+ if(window.matchMedia('(min-width:901px)').matches){
+  main.querySelectorAll('.vhero h1 .line>span').forEach((span,i)=>scrambleText(span,950,i*140));
+  const sub=main.querySelector('.vhero-copy p');
+  if(sub){
+   sub.style.height=sub.offsetHeight+'px';sub.style.overflow='hidden';
+   scrambleText(sub,1200,260);
+   setTimeout(()=>{sub.style.height='';sub.style.overflow='';},1600);
+  }
+ } else timeline.from('.vhero h1, .vhero-copy>p',{opacity:0,y:10,duration:.5,stagger:.07},.05);
+ timeline
+  .from('.vhero-mark',{opacity:0,duration:.4},0)
+  .from('.vhero-actions, .vhero-links',{opacity:0,y:10,duration:.45,stagger:.06},.2)
+  .from('.vhero-power li',{opacity:0,y:8,duration:.4,stagger:.05},.35)
+  .from('.vhero .floating',{opacity:0,y:12,duration:.45},.45);
+}
+let heroVideoCleanup;
+// The background film plays only when wanted: visible, motion allowed, no data saver, and not paused by the visitor.
+function mountHeroVideo(){
+ heroVideoCleanup?.();heroVideoCleanup=null;
+ const hero=main.querySelector('.vhero');
+ if(!hero)return;
+ const video=hero.querySelector('video'),toggle=hero.querySelector('[data-video-toggle]');
+ const phone=window.matchMedia('(max-width:600px) and (orientation:portrait)');
+ let choice=null,visible=true,observer;
+ const wanted=()=>choice??(!reduceMotion.matches&&!navigator.connection?.saveData);
+ function show(){
+  const playing=!video.paused;
+  hero.classList.toggle('playing',playing);
+  toggle.setAttribute('aria-label',playing?'Pause background video':'Play background video');
  }
- gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}})
-  .from('.hero .backdrop',{scale:1.05,duration:1.8},0)
-  .from('.hero .marker',{opacity:0,y:-12,duration:.45},.1)
-  .from('.hero .floating',{opacity:0,y:16,duration:.6},.65)
-  .from('.hero-actions, .hero-copy>.film-link',{opacity:0,y:14,duration:.55,stagger:.08},.5)
-  .from('.point',{opacity:0,duration:.5,stagger:.22},1.2)
-  .from('.hero-3d-link',{opacity:0,duration:.45},1.7);
+ function sync(){
+  if(wanted()&&visible&&!document.hidden){
+   if(!video.getAttribute('src'))video.src=video.dataset.src;
+   video.muted=true;
+   video.play().catch(show);
+  } else video.pause();
+  show();
+ }
+ function source(){
+  const name='assets/hero-'+(phone.matches?'phone':'wide');
+  video.poster=name+'.webp';
+  video.dataset.src=name+'.mp4';
+  if(video.getAttribute('src')){video.removeAttribute('src');video.load();}
+  sync();
+ }
+ toggle.addEventListener('click',()=>{choice=video.paused;sync();});
+ video.addEventListener('play',show);video.addEventListener('pause',show);
+ phone.addEventListener('change',source);
+ reduceMotion.addEventListener('change',sync);
+ document.addEventListener('visibilitychange',sync);
+ if(window.IntersectionObserver){observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});observer.observe(hero);}
+ source();
+ heroVideoCleanup=()=>{observer?.disconnect();phone.removeEventListener('change',source);reduceMotion.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);video.pause();video.removeAttribute('src');video.load();};
 }
 function render(){
  unmountViewer?.();unmountViewer=null;activeModel=null;
@@ -524,6 +552,7 @@ function render(){
  animatePage();
  revealOnScroll();
  mountFlight();
+ mountHeroVideo();
 }
 let copyTimer;
 async function copyText(button){
@@ -592,7 +621,7 @@ window.addEventListener('resize',()=>{if(innerWidth>900)closeMenu();movePill();u
 document.fonts?.ready.then(()=>movePill());
 function updateHeader(){
  header.classList.toggle('scrolled',scrollY>24);
- const heroActions=main.querySelector('.hero-actions');
+ const heroActions=main.querySelector('.vhero-actions');
  header.classList.toggle('past-hero',!heroActions||heroActions.getBoundingClientRect().bottom<header.offsetHeight);
 }
 window.addEventListener('scroll',updateHeader,{passive:true});

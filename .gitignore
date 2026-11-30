@@ -61,3 +61,8 @@ design/why-hydrogen/phone.png
 design/why-hydrogen/desktop.png
 design/footer/phone.png
 design/footer/desktop.png
+
+# generated mockups and their source media
+design/**/*.png
+design/**/*.jpg
+design/**/*.mp4
