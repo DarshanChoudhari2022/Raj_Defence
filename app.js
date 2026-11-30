@@ -174,8 +174,11 @@ function home() {
  const missionNodes=rajasMissions.map(([title],i)=>'<button type="button" class="mission-node pos-'+i+'" style="--mission-index:'+i+'" data-mission="'+i+'" aria-expanded="false" aria-controls="mission-popover"><span>'+title+'</span><b aria-hidden="true">+</b></button>').join('');
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
+ const portraitHero=window.matchMedia('(max-width:900px) and (orientation:portrait)');
+ const heroSrc=portraitHero.matches?'assets/hero-film-mobile.mp4':'assets/hero-film.mp4';
+ const heroPoster=portraitHero.matches?'assets/hero-film-mobile-poster.webp':'assets/hero-film-poster.webp';
  return '<section class="hero hero-with-video" aria-labelledby="hero-title">' +
- '<div class="hero-frame"><div class="hero-scene"><video class="backdrop hero-video" muted loop playsinline preload="metadata" poster="assets/hero-film-poster.webp" aria-hidden="true"><source src="assets/hero-film.mp4" type="video/mp4"></video></div></div>' +
+ '<div class="hero-frame"><div class="hero-scene"><video class="backdrop hero-video" muted loop playsinline preload="metadata" poster="'+heroPoster+'" aria-hidden="true"><source src="'+heroSrc+'" type="video/mp4"></video></div></div>' +
  '<div class="hero-shade" aria-hidden="true"></div>' +
  '<div class="hero-copy"><div class="marked">' + marker + '<div>' +
  '<h1 id="hero-title"><span class="line"><span>Hydrogen-powered</span></span><span class="line"><span>unmanned systems.</span></span><span class="line"><span>Built in India.</span></span></h1>' +
@@ -489,14 +492,30 @@ function mountHeroVideo(){
  const hero=main.querySelector('.hero-with-video');
  if(!hero)return;
  const video=hero.querySelector('.hero-video');
+ const source=video.querySelector('source');
  const toggle=hero.querySelector('.hero-video-toggle');
+ const portraitQuery=window.matchMedia('(max-width:900px) and (orientation:portrait)');
  // Follow the tail through the two flying shots in the narrow portrait crop.
  function frameFlightShot(){
+  if(portraitQuery.matches){hero.style.setProperty('--film-focus','50%');return;}
   const frame=video.currentTime*24;
   let focus=50;
   if(frame>=108 && frame<171)focus=22+(frame-108)*.22;
   if(frame>=360)focus=32+(frame-360)*.08;
   hero.style.setProperty('--film-focus',focus+'%');
+ }
+ function syncSource(){
+  const mobile=portraitQuery.matches;
+  const nextSrc=mobile?'assets/hero-film-mobile.mp4':'assets/hero-film.mp4';
+  const nextPoster=mobile?'assets/hero-film-mobile-poster.webp':'assets/hero-film-poster.webp';
+  if(source.getAttribute('src')!==nextSrc){
+   const wasPlaying=!video.paused;
+   source.setAttribute('src',nextSrc);
+   video.setAttribute('poster',nextPoster);
+   video.load();
+   if(wasPlaying && !reduceMotion.matches)start();
+  }
+  frameFlightShot();
  }
  function syncPlayback(){
   toggle.setAttribute('aria-label',video.paused?'Play hero video':'Pause hero video');
@@ -518,9 +537,11 @@ function mountHeroVideo(){
  video.addEventListener('timeupdate',frameFlightShot);
  video.addEventListener('seeked',frameFlightShot);
  reduceMotion.addEventListener('change',onPreference);
+ portraitQuery.addEventListener('change',syncSource);
  onPreference();
  unmountHeroVideo=()=>{
   reduceMotion.removeEventListener('change',onPreference);
+  portraitQuery.removeEventListener('change',syncSource);
   toggle.removeEventListener('click',onToggle);
   video.removeEventListener('play',syncPlayback);
   video.removeEventListener('pause',syncPlayback);
