@@ -68,3 +68,6 @@ design/**/*.jpg
 design/**/*.mp4
 .vercel
 design/website-color-reference.png
+
+# mission section mockup
+design/missions/
