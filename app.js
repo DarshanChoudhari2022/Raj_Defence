@@ -494,8 +494,8 @@ function mountHeroVideo(){
  function frameFlightShot(){
   const frame=video.currentTime*24;
   let focus=50;
-  if(frame>=180 && frame<243)focus=22+(frame-180)*.22;
-  if(frame>=432)focus=32+(frame-432)*.08;
+  if(frame>=108 && frame<171)focus=22+(frame-108)*.22;
+  if(frame>=360)focus=32+(frame-360)*.08;
   hero.style.setProperty('--film-focus',focus+'%');
  }
  function syncPlayback(){
