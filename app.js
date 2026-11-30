@@ -82,7 +82,7 @@ function whySection() {
  +row('hydrogen','<span class="why-h2" aria-hidden="true">H&#8322;</span>','Hydrogen RJS-H1','With a 5 kg payload. No combustion, no moving engine.','Up to 5 hours')
  +'</ul><div class="why-axis" aria-hidden="true"><div><span>0</span><span>1 h</span><span>2 h</span><span>3 h</span><span>4 h</span><span>5 h</span></div></div></div>'
  +'<div class="why-flight" data-state="cruise"><div class="why-flight-head"><h3>How the hybrid system works</h3><p>Hydrogen from an onboard cylinder combines with oxygen from the air inside a PEM fuel cell. This produces electricity, water vapour and a small amount of heat.</p></div>'
- +'<div class="why-scroll"><div class="why-pin"><ol class="why-steps">'+steps+'</ol><div class="why-stage">'+wide+compact+'<div class="why-mover" aria-hidden="true"><div class="why-craft" data-preview="vtol"></div></div></div><div class="why-explain">'+texts+'</div></div><div class="why-spacer" aria-hidden="true"></div></div></div>'
+ +'<div class="why-scroll"><div class="why-pin"><ol class="why-steps">'+steps+'</ol><div class="why-stage">'+wide+compact+'<div class="why-mover" aria-hidden="true"><div class="why-craft">'+modelPreview('vtol')+'</div></div></div><div class="why-explain">'+texts+'</div></div><div class="why-spacer" aria-hidden="true"></div></div></div>'
  +'<ul class="why-benefits">'
  +benefit('volume-1','Low signature','Electric motors and no exhaust flame: quieter and cooler than an engine-driven drone of the same size.')
  +benefit('repeat','Fast turnaround','A hydrogen cylinder is swapped in minutes. Recharging a large battery pack takes hours.')
@@ -174,17 +174,16 @@ function home() {
  const missionNodes=rajasMissions.map(([title],i)=>'<button type="button" class="mission-node pos-'+i+'" style="--mission-index:'+i+'" data-mission="'+i+'" aria-expanded="false" aria-controls="mission-popover"><span>'+title+'</span><b aria-hidden="true">+</b></button>').join('');
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
- return '<section class="hero" aria-labelledby="hero-title">' +
- '<div class="hero-frame"><div class="hero-scene">' + image('hero',mediaNames.hero,'backdrop') + '</div></div>' +
+ return '<section class="hero hero-with-video" aria-labelledby="hero-title">' +
+ '<div class="hero-frame"><div class="hero-scene"><video class="backdrop hero-video" muted loop playsinline preload="metadata" poster="assets/hero-film-poster.webp" aria-hidden="true"><source src="assets/hero-film.mp4" type="video/mp4"></video></div></div>' +
  '<div class="hero-shade" aria-hidden="true"></div>' +
  '<div class="hero-copy"><div class="marked">' + marker + '<div>' +
  '<h1 id="hero-title"><span class="line"><span>Hydrogen-powered</span></span><span class="line"><span>unmanned systems.</span></span><span class="line"><span>Built in India.</span></span></h1>' +
- '<p>Raj Defence and Aerospace designs and manufactures long-endurance hydrogen fuel-cell drones for the armed forces, central armed police forces and homeland security agencies.</p>' +
+ '<p>Long-endurance hydrogen fuel-cell drones. Engineered and built in India.</p>' +
  '</div></div>' +
  '<div class="hero-actions"><a class="btn btn-primary" href="#/contact">Request a briefing'+icon('arrow-right')+'</a><button class="btn btn-ghost" data-panel="capability">'+icon('file-text')+'Capability statement</button></div>' +
- play('overview','Watch overview') +
  '</div>' +
- heroPoints() +
+ '<button class="hero-video-toggle" type="button" aria-label="Play hero video">'+icon('play')+'</button>' +
  '<a class="btn hero-3d-link" href="#/systems/rjs-h1/configuration">View RJS-H1 in 3D'+icon('rotate-3d')+'</a>' +
  floating('Why hydrogen','a cleaner, longer-endurance advantage','data-scroll="hydrogen"') +
  '</section>' +
@@ -213,11 +212,14 @@ function home() {
  '<a class="spotlight-btn" href="#/systems/heavy-lift/configuration">Read More</a></div></div>' +
  '</section>';
 }
+function modelPreview(design) {
+ return '<img src="assets/previews/'+design+'.webp" width="800" height="388" loading="lazy" decoding="async" alt="">';
+}
 function smallCard(s) {
- return '<a class="small-card" href="#/systems/'+s.id+'">' + '<span class="card-preview" data-preview="'+s.design+'">'+image(s.image,mediaNames[s.image],'','lazy')+'</span>' + '<div><h3>'+s.name+ icon(s.id==='rjs-h1'?'square':'triangle-right') +'</h3><p>'+s.short+'</p><b>+</b></div></a>';
+ return '<a class="small-card" href="#/systems/'+s.id+'">' + '<span class="card-preview rendered">'+modelPreview(s.design)+'</span>' + '<div><h3>'+s.name+ icon(s.id==='rjs-h1'?'square':'triangle-right') +'</h3><p>'+s.short+'</p><b>+</b></div></a>';
 }
 function catalogue(page) {
- const entries=aircraft.map(s=>'<a href="#/systems/'+s.id+'/configuration"><div class="library-preview" data-preview="'+s.design+'"></div><span>'+s.type+'</span><h2>'+s.name+'</h2><p>'+s.short+'</p><b>'+icon('box')+' Explore in 3D</b></a>').join('');
+ const entries=aircraft.map(s=>'<a href="#/systems/'+s.id+'/configuration"><div class="library-preview">'+modelPreview(s.design)+'</div><span>'+s.type+'</span><h2>'+s.name+'</h2><p>'+s.short+'</p><b>'+icon('box')+' Explore in 3D</b></a>').join('');
  return crumb([[page]])+'<section class="fleet-list"><div class="section-heading"><h1>Unmanned systems</h1><p>Explore the aircraft and maritime programmes in 3D.</p></div><div class="fleet-cards">'+entries+'</div><nav class="support-links" aria-label="Support systems"><a href="#/systems/ground-control">Ground control systems</a><a href="#/systems/infrastructure">Deployment infrastructure</a></nav></section>';
 }
 function facts(s){
@@ -335,11 +337,21 @@ let unmountCarousel=null;
 let unmountGas=null;
 let unmountRajas=null;
 let unmountSpotlight=null;
+// Keep below-the-fold scenes from competing with the hero for GPU time on first paint.
+function loadNearbyScene(stage, mount){
+ let disposed=false, cleanup;
+ const observer=new IntersectionObserver(entries=>{
+  if(!entries.some(entry=>entry.isIntersecting))return;
+  observer.disconnect();
+  import('./viewer.js').then(module=>{
+   if(!disposed&&stage.isConnected)cleanup=mount(module);
+  }).catch(()=>{});
+ },{rootMargin:'480px'});
+ observer.observe(stage);
+ return ()=>{disposed=true;observer.disconnect();cleanup?.();};
+}
 function openSpotlight(stage){
- import('./viewer.js').then(({mountSideSpotlight})=>{
-  if(!stage.isConnected)return;
-  unmountSpotlight=mountSideSpotlight(stage);
- }).catch(()=>{});
+ unmountSpotlight=loadNearbyScene(stage,({mountSideSpotlight})=>mountSideSpotlight(stage));
 }
 function openRajasMissions(arena){
  const pop=arena.querySelector('#mission-popover');
@@ -386,34 +398,50 @@ function openRajasMissions(arena){
  arena.addEventListener('keydown',event=>{
   if(event.key==='Escape')closeMission(true);
  });
- import('./viewer.js').then(({mountRajasShowcase})=>{
-  if(!arena.isConnected)return;
+ unmountRajas=loadNearbyScene(arena,({mountRajasShowcase})=>{
   ctrl=mountRajasShowcase(arena);
-  unmountRajas=ctrl.destroy;
   if(activeIdx!==-1)ctrl.focus(activeIdx);
- }).catch(()=>{});
+  return ctrl.destroy;
+ });
 }
 function openGasSchematic(stage){
- import('./viewer.js').then(({mountGasSchematic})=>{
-  if(!stage.isConnected)return;
-  const ctrl=mountGasSchematic(stage);
-  unmountGas=ctrl.destroy;
-  document.querySelectorAll('[data-pillar]').forEach(btn=>{
-   btn.addEventListener('click',()=>{
-    const key=btn.dataset.pillar;
-    document.querySelectorAll('[data-pillar]').forEach(b=>b.setAttribute('aria-selected',String(b===btn)));
-    const note=document.getElementById('gas-note');
-    const found=gasPillars.find(p=>p[0]===key);
-    if(note&&found)note.textContent=found[2];
-    ctrl.setStage(key);
-   });
+ const section=stage.closest('.gas-schematic');
+ const tabs=[...section.querySelectorAll('[data-pillar]')];
+ const note=section.querySelector('#gas-note');
+ note.setAttribute('role','tabpanel');
+ let current=0, ctrl;
+ function select(index){
+  current=index;
+  tabs.forEach((tab,i)=>{
+   tab.setAttribute('aria-selected',String(i===index));
+   tab.tabIndex=i===index?0:-1;
   });
- }).catch(()=>{});
+  note.textContent=gasPillars[index][2];
+  note.setAttribute('aria-labelledby',tabs[index].id);
+  ctrl?.setStage(tabs[index].dataset.pillar);
+ }
+ tabs.forEach((tab,index)=>{
+  tab.id='gas-tab-'+tab.dataset.pillar;
+  tab.setAttribute('aria-controls',note.id);
+  tab.addEventListener('click',()=>select(index));
+  tab.addEventListener('keydown',event=>{
+   const destinations={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1};
+   if(!(event.key in destinations))return;
+   event.preventDefault();
+   const next=destinations[event.key];
+   tabs[next].focus();select(next);
+  });
+ });
+ select(0);
+ unmountGas=loadNearbyScene(stage,({mountGasSchematic})=>{
+  ctrl=mountGasSchematic(stage);
+  ctrl.setStage(tabs[current].dataset.pillar);
+  return ctrl.destroy;
+ });
 }
 const showcaseWatermark=s=>({ 'rjs-h1':'RJS-H1','heavy-lift':'HEAVY-LIFT','hydrogen-isr':'ISR-H2','maritime-uav':'MARITIME','underwater-vehicle':'UUV-H2','loitering-programme':'LOITER','interceptor':'INTERCEPT' }[s.id]||s.name);
 function openCarousel(stage){
- import('./viewer.js').then(({mountCarousel})=>{
-  if(!stage.isConnected)return;
+ unmountCarousel=loadNearbyScene(stage,({mountCarousel})=>{
   const ctrl=mountCarousel(stage,aircraft,idx=>{
    const s=aircraft[idx];
    const wm=document.getElementById('showcase-watermark');
@@ -427,8 +455,8 @@ function openCarousel(stage){
   });
   document.getElementById('showcase-prev')?.addEventListener('click',ctrl.prev);
   document.getElementById('showcase-next')?.addEventListener('click',ctrl.next);
-  unmountCarousel=ctrl.destroy;
- }).catch(()=>{});
+  return ctrl.destroy;
+ });
 }
 function openViewer(s) {
  const stage=main.querySelector('.orbit-stage');
@@ -456,6 +484,51 @@ function setSpot(index) {
 function refreshIcons(){window.lucide?.createIcons();}
 function closeMenu(){header.classList.remove('open');document.body.classList.remove('menu-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Open navigation');}
 let motionContext;
+let unmountHeroVideo;
+function mountHeroVideo(){
+ const hero=main.querySelector('.hero-with-video');
+ if(!hero)return;
+ const video=hero.querySelector('.hero-video');
+ const toggle=hero.querySelector('.hero-video-toggle');
+ // Follow the tail through the two flying shots in the narrow portrait crop.
+ function frameFlightShot(){
+  const frame=video.currentTime*24;
+  let focus=50;
+  if(frame>=180 && frame<243)focus=22+(frame-180)*.22;
+  if(frame>=432)focus=32+(frame-432)*.08;
+  hero.style.setProperty('--film-focus',focus+'%');
+ }
+ function syncPlayback(){
+  toggle.setAttribute('aria-label',video.paused?'Play hero video':'Pause hero video');
+  toggle.innerHTML=icon(video.paused?'play':'pause');
+  refreshIcons();
+ }
+ function start(){
+  video.muted=true;
+  video.play().catch(syncPlayback);
+ }
+ function onToggle(){if(video.paused)start();else video.pause();}
+ function onPreference(){
+  if(reduceMotion.matches)video.pause();
+  else start();
+ }
+ toggle.addEventListener('click',onToggle);
+ video.addEventListener('play',syncPlayback);
+ video.addEventListener('pause',syncPlayback);
+ video.addEventListener('timeupdate',frameFlightShot);
+ video.addEventListener('seeked',frameFlightShot);
+ reduceMotion.addEventListener('change',onPreference);
+ onPreference();
+ unmountHeroVideo=()=>{
+  reduceMotion.removeEventListener('change',onPreference);
+  toggle.removeEventListener('click',onToggle);
+  video.removeEventListener('play',syncPlayback);
+  video.removeEventListener('pause',syncPlayback);
+  video.removeEventListener('timeupdate',frameFlightShot);
+  video.removeEventListener('seeked',frameFlightShot);
+  video.pause();
+ };
+}
 function animatePage(){
  if(!window.gsap || reduceMotion.matches)return;
  gsap.registerPlugin(ScrollTrigger);
@@ -494,23 +567,24 @@ function scrambleText(el, duration=1100, delay=0){
  requestAnimationFrame(frame);
 }
 function animateHero(){
+ const film=main.querySelector('.hero-video');
  const lines=main.querySelectorAll('.hero h1 .line>span');
- lines.forEach((span,i)=>scrambleText(span,950,i*140));
+ if(!film)lines.forEach((span,i)=>scrambleText(span,950,i*140));
  const sub=main.querySelector('.hero-copy p');
- if(sub){
+ if(sub&&!film){
   sub.style.height=sub.offsetHeight+'px';sub.style.overflow='hidden';
   scrambleText(sub,1200,260);
   setTimeout(()=>{sub.style.height='';sub.style.overflow='';},1600);
  }
  gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}})
-  .from('.hero .backdrop',{scale:1.05,duration:1.8},0)
   .from('.hero .marker',{opacity:0,y:-12,duration:.45},.1)
   .from('.hero .floating',{opacity:0,y:16,duration:.6},.65)
-  .from('.hero-actions, .hero-copy>.film-link',{opacity:0,y:14,duration:.55,stagger:.08},.5)
+  .from('.hero-actions',{opacity:0,y:14,duration:.55},.5)
   .from('.point',{opacity:0,duration:.5,stagger:.22},1.2)
   .from('.hero-3d-link',{opacity:0,duration:.45},1.7);
 }
 function render(){
+ unmountHeroVideo?.();unmountHeroVideo=null;
  unmountViewer?.();unmountViewer=null;activeModel=null;
  unmountCarousel?.();unmountCarousel=null;
  unmountGas?.();unmountGas=null;
@@ -540,12 +614,11 @@ function render(){
  if(missionsArena)openRajasMissions(missionsArena);
  const spotlightStage=main.querySelector('#spotlight-stage');
  if(spotlightStage)openSpotlight(spotlightStage);
- const previews=main.querySelectorAll('[data-preview]');
- if(previews.length)import('./viewer.js').then(module=>module.renderPreviews(previews)).catch(()=>{});
  refreshIcons();
  window.scrollTo({top:0,behavior:'instant'});
  movePill();updateHeader();
  animatePage();
+ mountHeroVideo();
  revealOnScroll();
  mountFlight();
 }
