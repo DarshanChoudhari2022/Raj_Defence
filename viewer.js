@@ -628,8 +628,9 @@ export function mountRajasShowcase(stage) {
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.position.z = width < 700 ? 15.2 : 9.6;
-    camera.lookAt(0, width < 700 ? -.55 : -.05, 0);
+    const compact = height <= 144;
+    camera.position.z = compact ? 10.4 : width < 700 ? 15.2 : 9.6;
+    camera.lookAt(0, width < 700 && !compact ? -.55 : -.05, 0);
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);

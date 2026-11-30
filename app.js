@@ -171,7 +171,7 @@ function revealOnScroll() {
  main.querySelectorAll('[data-reveal]').forEach(node=>{node.classList.add('will-reveal');revealObserver.observe(node);});
 }
 function home() {
- const missionNodes=rajasMissions.map(([title],i)=>'<button class="mission-node pos-'+i+'" data-mission="'+i+'" aria-expanded="false"><span>'+title+'</span><b>+</b></button>').join('');
+ const missionNodes=rajasMissions.map(([title],i)=>'<button type="button" class="mission-node pos-'+i+'" style="--mission-index:'+i+'" data-mission="'+i+'" aria-expanded="false" aria-controls="mission-popover"><span>'+title+'</span><b aria-hidden="true">+</b></button>').join('');
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
  return '<section class="hero" aria-labelledby="hero-title">' +
@@ -200,8 +200,9 @@ function home() {
  '</section>' +
  '<section class="rajas-missions" id="rajas-missions" aria-labelledby="missions-heading">' +
  '<h2 id="missions-heading">Capabilities and typical missions<br>for RAJAS RJS-H1<span class="dot">.</span></h2>' +
- '<div class="missions-arena" id="missions-arena">' + missionNodes +
- '<div class="mission-popover" id="mission-popover" hidden><h3 id="mp-title"></h3><ul id="mp-list"></ul></div></div>' +
+ '<div class="missions-arena" id="missions-arena"><div class="mission-orbit">' + missionNodes + '</div>' +
+ '<button type="button" class="mission-motion" aria-pressed="false">Pause orbit</button>' +
+ '<div class="mission-popover" id="mission-popover" role="region" aria-labelledby="mp-title" hidden><div class="mission-popover-heading"><h3 id="mp-title"></h3><button type="button" class="mission-close" aria-label="Close mission details">'+icon('x')+'</button></div><ul id="mp-list"></ul></div></div>' +
  '<div class="timeline-band" aria-label="Engineering and programme timeline"><div class="timeline-track">' + tlItems + '</div></div>' +
  '</section>' +
  '<section class="spotlight-band" id="heavy-lift-spotlight" aria-labelledby="spotlight-title">' +
@@ -341,32 +342,55 @@ function openSpotlight(stage){
  }).catch(()=>{});
 }
 function openRajasMissions(arena){
+ const pop=arena.querySelector('#mission-popover');
+ const titleEl=pop.querySelector('#mp-title');
+ const listEl=pop.querySelector('#mp-list');
+ const buttons=[...arena.querySelectorAll('[data-mission]')];
+ const motionButton=arena.querySelector('.mission-motion');
+ motionButton.addEventListener('click',()=>{
+  const paused=motionButton.getAttribute('aria-pressed')==='true';
+  motionButton.setAttribute('aria-pressed',String(!paused));
+ });
+ let activeIdx=-1;
+ let ctrl;
+ function closeMission(restoreFocus){
+  if(activeIdx===-1)return;
+  const button=buttons[activeIdx];
+  button.setAttribute('aria-expanded','false');
+  button.querySelector('b').textContent='+';
+  activeIdx=-1;
+  pop.hidden=true;
+  if(restoreFocus)button.focus({preventScroll:true});
+ }
+ buttons.forEach((button,idx)=>{
+  button.addEventListener('click',()=>{
+   const wasOpen=activeIdx===idx;
+   closeMission(false);
+   if(wasOpen)return;
+   activeIdx=idx;
+   button.setAttribute('aria-expanded','true');
+   button.querySelector('b').textContent='−';
+   const [title,items]=rajasMissions[idx];
+   titleEl.textContent=title;
+   const entries=items.map(text=>{
+    const item=document.createElement('li');
+    item.textContent=text;
+    return item;
+   });
+   listEl.replaceChildren(...entries);
+   pop.hidden=false;
+   ctrl?.focus(idx);
+  });
+ });
+ pop.querySelector('.mission-close').addEventListener('click',()=>closeMission(true));
+ arena.addEventListener('keydown',event=>{
+  if(event.key==='Escape')closeMission(true);
+ });
  import('./viewer.js').then(({mountRajasShowcase})=>{
   if(!arena.isConnected)return;
-  const ctrl=mountRajasShowcase(arena);
+  ctrl=mountRajasShowcase(arena);
   unmountRajas=ctrl.destroy;
-  const pop=document.getElementById('mission-popover');
-  const titleEl=document.getElementById('mp-title');
-  const listEl=document.getElementById('mp-list');
-  let activeIdx=-1;
-  arena.querySelectorAll('[data-mission]').forEach(btn=>{
-   btn.addEventListener('click',()=>{
-    const idx=Number(btn.dataset.mission);
-    const same=activeIdx===idx;
-    activeIdx=same?-1:idx;
-    arena.querySelectorAll('[data-mission]').forEach((b,i)=>{
-     const open=i===activeIdx;
-     b.setAttribute('aria-expanded',String(open));
-     b.querySelector('b').textContent=open?'−':'+';
-    });
-    if(same){pop.hidden=true;return;}
-    const [title,items]=rajasMissions[idx];
-    titleEl.textContent=title;
-    listEl.innerHTML=items.map(t=>'<li>'+t+'</li>').join('');
-    pop.hidden=false;
-    ctrl.focus(idx);
-   });
-  });
+  if(activeIdx!==-1)ctrl.focus(activeIdx);
  }).catch(()=>{});
 }
 function openGasSchematic(stage){
