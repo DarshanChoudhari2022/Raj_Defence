@@ -595,6 +595,15 @@ header.scrolled{background:rgba(32,34,22,.96);backdrop-filter:blur(10px);-webkit
  .hero-with-video .floating{grid-area:4/1/auto/-1;position:relative;inset:auto;width:min(100%,360px);margin:0 0 -26px}
  .hero-video-toggle{grid-area:3/2;position:relative;inset:auto;align-self:center}
 }
+@media(max-width:900px) and (orientation:portrait){
+ .hero-with-video{min-height:0;background:#101209;grid-template-rows:auto auto auto auto;gap:14px;padding:20px 18px 0}
+ .hero-with-video .hero-copy{z-index:2}
+ .hero-with-video .hero-frame,.hero-with-video .hero-shade{grid-area:2/1/3/-1;position:relative;inset:auto;width:calc(100% + 36px);margin:0 -18px;aspect-ratio:16/9;height:auto}
+ .hero-with-video .hero-frame{z-index:0}
+ .hero-with-video .hero-scene .hero-video{object-position:center}
+ .hero-with-video .hero-shade{z-index:1;pointer-events:none;background:linear-gradient(180deg,#101209 0%,transparent 16%,transparent 84%,#101209 100%)}
+ .hero-with-video .hero-3d-link,.hero-video-toggle,.hero-with-video .floating{z-index:2}
+}
 @media(max-width:950px) and (max-height:500px) and (orientation:landscape){
  .hero-with-video{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;grid-template-rows:1fr auto;gap:8px 12px;padding:14px 16px 0}
  .hero-with-video .hero-copy{grid-area:1/1/3/2;align-self:center;padding-bottom:12px}
