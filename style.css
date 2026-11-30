@@ -1,4 +1,4 @@
-@font-face{font-family:Montserrat;src:url("assets/montserrat.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:Montserrat;src:url("assets/montserrat.woff2") format("woff2"),url("assets/montserrat.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:swap}
 :root{color-scheme:dark;--ink:#f8f7f2;--muted:#d7d6c9;--base:#272819;--panel:#525437;--orange:#fa681c;--chrome:#202216;--surface:#353823;--footer:#1d1f13;--on-orange:var(--footer);--orange-hover:color-mix(in srgb,var(--orange) 82%,var(--ink));--panel-hover:color-mix(in srgb,var(--panel) 88%,var(--ink));--edge:rgba(224,225,196,.19);--header:64px;font-family:Montserrat,Arial,sans-serif;background:var(--base);color:var(--ink)}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,ul{margin:0}
@@ -7,7 +7,7 @@ button,input,textarea{font:inherit}
 button,a{color:inherit}
 button{cursor:pointer;border:0;background:transparent;padding:0}
 a{text-decoration:none}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--orange-hover);outline-offset:4px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--orange-hover);outline-offset:4px}
 h1,h2,h3,.line-btn,header nav,.close{text-transform:uppercase}
 img{display:block;max-width:100%}
 svg{width:1.2em;height:1.2em;stroke-width:1.65;flex:none}
