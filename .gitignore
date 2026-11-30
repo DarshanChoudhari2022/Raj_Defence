@@ -66,3 +66,5 @@ design/footer/desktop.png
 design/**/*.png
 design/**/*.jpg
 design/**/*.mp4
+.vercel
+design/website-color-reference.png

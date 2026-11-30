@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 // The scene is an exterior display miniature in arbitrary scene units.
 function makeModel(design, shaded) {
   const model = new THREE.Group();
@@ -84,7 +86,7 @@ function makeModel(design, shaded) {
     for (const [x, angle] of [[250, -Math.PI / 2], [770, Math.PI / 2]]) {
       brush.save(); brush.translate(x, 795); brush.rotate(angle);
       brush.fillStyle = marine ? '#426773' : '#4b5946'; brush.font = '600 44px Arial';
-      brush.fillText('RAJ', -50, 0); brush.font = '20px Arial'; brush.fillText('H₂', 47, 0);
+      brush.fillText('RAJ', -50, 0); brush.font = '20px Arial'; brush.fillText('HÃ¢â€šâ€š', 47, 0);
       brush.fillRect(-160, 12, 240, 3); brush.fillStyle = '#d0793b'; brush.fillRect(85, 12, 37, 3);
       brush.restore();
     }
@@ -278,48 +280,14 @@ export function mountViewer(stage, design, name) {
   };
 }
 
-// Catalogue and home thumbnails are rendered from the same meshes as the viewer.
-const thumbnails = new Map();
-export function renderPreviews(slots) {
-  const pending = [...slots].filter(slot => slot.isConnected);
-  if (!pending.length) return;
-  let renderer, roomTexture;
-  let camera, scene;
-  function release() {
-    roomTexture?.dispose(); renderer?.dispose(); renderer?.forceContextLoss();
-  }
-  function next() {
-    const slot = pending.shift();
-    if (!slot) { release(); return; }
-    if (slot.isConnected) {
-      const design = slot.dataset.preview;
-      if (!thumbnails.has(design)) {
-        if (!renderer) {
-          try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' }); }
-          catch { return; }
-          renderer.setSize(800, 388); renderer.setClearColor(0, 0);
-          renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .88;
-          scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(30, 800 / 388, .1, 100);
-          camera.position.set(5.3, 4.1, 5.5); camera.lookAt(0, 0, 0);
-          const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
-          roomTexture = gen.fromScene(room, .035); scene.environment = roomTexture.texture; gen.dispose(); room.dispose();
-          scene.add(new THREE.HemisphereLight(0xfffdf4, 0x67705e, 1.3));
-          const light = new THREE.DirectionalLight(0xfff0cf, 2); light.position.set(-2, 7, 5); scene.add(light);
-        }
-        const { model } = makeModel(design, true); scene.add(model);
-        camera.zoom = design === 'underwater' ? 1.48 : 1.20; camera.updateProjectionMatrix();
-        renderer.render(scene, camera); thumbnails.set(design, renderer.domElement.toDataURL());
-        scene.remove(model);
-        const materials = new Set();
-        model.traverse(o => { o.geometry?.dispose(); if (o.material) materials.add(o.material); });
-        materials.forEach(m => { m.map?.dispose(); m.dispose(); });
-      }
-      const img = document.createElement('img'); img.alt = ''; img.src = thumbnails.get(design);
-      slot.replaceChildren(img); slot.classList.add('rendered');
-    }
-    requestAnimationFrame(next);
-  }
-  next();
+function previewSurface(stage, design, className) {
+  const image = document.createElement('img');
+  image.src = 'assets/previews/' + design + '.webp';
+  image.alt = '';
+  image.className = className;
+  image.style.objectFit = 'contain';
+  stage.prepend(image);
+  return image;
 }
 
 export function mountCarousel(stage, items, onSelect) {
@@ -335,7 +303,20 @@ export function mountCarousel(stage, items, onSelect) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
     const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
     environment = gen.fromScene(room, .035); scene.environment = environment.texture; room.dispose(); gen.dispose();
-  } catch { return () => { }; }
+  } catch {
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+    const preview = previewSurface(stage, items[0].design, 'showcase-gl');
+    stage.querySelector('.drag-pill')?.remove();
+    let index = 0;
+    function select(offset) {
+      index = (index + offset + items.length) % items.length;
+      preview.src = 'assets/previews/' + items[index].design + '.webp';
+      onSelect?.(index);
+    }
+    onSelect?.(index);
+    return { prev: () => select(-1), next: () => select(1), destroy: () => preview.remove() };
+  }
   const canvas = renderer.domElement;
   canvas.className = 'showcase-gl';
   stage.prepend(canvas);
@@ -375,6 +356,9 @@ export function mountCarousel(stage, items, onSelect) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.position.z = width < 700 ? 13.8 : 9.2;
+    // Frame the selected model by stage width on phones so its wings stay in view.
+    camera.zoom = width < 700 ? Math.min(camera.aspect, 2.5) : 1;
+    camera.lookAt(0, -.1, 0);
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -405,15 +389,17 @@ export function mountCarousel(stage, items, onSelect) {
     raf = requestAnimationFrame(tick);
     if (!visibleInView) return;
     const dt = Math.min(.05, (now - lastFrame) / 1000); lastFrame = now;
-    if (!dragging && !hovered && now - lastSwitch > 4200) setIndex(active + 1);
-    const damp = 1 - Math.exp(-7.5 * dt);
-    const bob = Math.sin((now - startTime) * .0015) * .09;
-    const idleYaw = dragging ? 0 : Math.sin((now - startTime) * .0007) * .14;
+    const still = reducedMotion.matches;
+    if (!still && !dragging && !hovered && now - lastSwitch > 4200) setIndex(active + 1);
+    const damp = still ? 1 : 1 - Math.exp(-7.5 * dt);
+    const elapsed = still ? 0 : now - startTime;
+    const bob = Math.sin(elapsed * .0015) * .09;
+    const idleYaw = dragging ? 0 : Math.sin(elapsed * .0007) * .14;
     slots.forEach((slot, i) => {
       const off = wrapOffset(i);
       const visible = Math.abs(off) <= 1;
       const mobile = stageWidth < 700;
-      const tx = off === 0 ? 0 : (off < 0 ? -1 : 1) * (mobile ? 8.6 : 7.4);
+      const tx = off === 0 ? 0 : (off < 0 ? -1 : 1) * (mobile ? 6.0 : 7.4);
       const ty = off === 0 ? bob : .55;
       const tz = off === 0 ? .9 : -5.6;
       const ts = (off === 0 ? (mobile ? 1.05 : 1.38) : (mobile ? .55 : .72)) * slot.baseScale;
@@ -426,8 +412,8 @@ export function mountCarousel(stage, items, onSelect) {
       slot.ry = THREE.MathUtils.lerp(slot.ry, tryRot, damp);
       slot.group.position.set(slot.x, slot.y, slot.z);
       slot.group.scale.setScalar(slot.s);
-      slot.group.rotation.set(trx, slot.ry, off === 0 ? Math.sin((now - startTime) * .0011) * .03 : 0);
-      slot.group.visible = visible || Math.abs(slot.x) < 9.0;
+      slot.group.rotation.set(trx, slot.ry, off === 0 ? Math.sin(elapsed * .0011) * .03 : 0);
+      slot.group.visible = visible;
     });
     renderer.render(scene, camera);
   }
@@ -448,13 +434,13 @@ export function mountCarousel(stage, items, onSelect) {
       const mats = new Set(), geos = new Set();
       scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
       mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
-      environment?.dispose(); renderer.dispose();
+      environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
     }
   };
 }
 
 export function mountGasSchematic(stage) {
-  let renderer, raf = 0;
+  let renderer, raf = 0, visible = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, .1, 100);
   camera.position.set(0, 1.35, 11.4);
@@ -463,9 +449,14 @@ export function mountGasSchematic(stage) {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
-  } catch { return { setStage: () => { }, destroy: () => { } }; }
+  } catch {
+    renderer = new SVGRenderer();
+    renderer.setPrecision(1);
+    renderer.setClearColor(new THREE.Color(0x343624));
+  }
   const canvas = renderer.domElement;
-  canvas.className = 'schematic-gl';
+  canvas.classList.add('schematic-gl');
+  canvas.setAttribute('aria-hidden', 'true');
   stage.prepend(canvas);
 
   const wireMat = new THREE.LineBasicMaterial({ color: 0xe2e5ce, transparent: true, opacity: .72 });
@@ -549,6 +540,7 @@ export function mountGasSchematic(stage) {
     setGroup(regulator, key === 'purity' || key === 'interlocks');
     pipeLines.material = (key === 'leak' || key === 'interlocks') ? hiMat : wireMat;
     craftEdges.forEach(l => l.material = key === 'interlocks' ? hiMat : wireMat);
+    requestDraw();
   }
   setStage('pressure');
 
@@ -558,14 +550,28 @@ export function mountGasSchematic(stage) {
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.position.z = width < 680 ? 15.8 : 11.4;
+    camera.zoom = width < 680 ? Math.min(1.6, camera.aspect * .85) : 1;
     camera.updateProjectionMatrix();
+    requestDraw();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(stage); resize();
 
-  let start = performance.now();
+  const start = performance.now();
+  function requestDraw() {
+    if (visible && !raf) raf = requestAnimationFrame(tick);
+  }
+  const intersection = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) requestDraw();
+    else { cancelAnimationFrame(raf); raf = 0; }
+  });
+  intersection.observe(stage);
+  reducedMotion.addEventListener('change', requestDraw);
   function tick(now) {
-    const elapsed = Math.max(0, (now - start) * .001);
+    raf = 0;
+    const animate = renderer.isWebGLRenderer && !reducedMotion.matches;
+    const elapsed = !animate ? 0 : Math.max(0, (now - start) * .001);
     pulses.forEach(p => {
       const u = ((p.t + elapsed * .32) % 1 + 1) % 1;
       p.mesh.position.copy(pipeCurve.getPointAt(u));
@@ -573,18 +579,18 @@ export function mountGasSchematic(stage) {
     craft.position.y = .15 + Math.sin(elapsed * 1.4) * .05;
     craft.rotation.y = -Math.PI / 2 + .16 + Math.sin(elapsed * .65) * .08;
     renderer.render(scene, camera);
-    raf = requestAnimationFrame(tick);
+    if (animate) requestDraw();
   }
-  raf = requestAnimationFrame(tick);
 
   return {
     setStage,
     destroy: () => {
-      cancelAnimationFrame(raf); observer.disconnect(); canvas.remove();
+      reducedMotion.removeEventListener('change', requestDraw);
+      cancelAnimationFrame(raf); intersection.disconnect(); observer.disconnect(); canvas.remove();
       const geos = new Set(), mats = new Set();
       scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
       geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose());
-      renderer.dispose();
+      renderer.dispose?.(); renderer.forceContextLoss?.();
     }
   };
 }
@@ -602,7 +608,12 @@ export function mountRajasShowcase(stage) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .94;
     const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
     environment = gen.fromScene(room, .035); scene.environment = environment.texture; room.dispose(); gen.dispose();
-  } catch { return { focus: () => { }, destroy: () => { } }; }
+  } catch {
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+    const preview = previewSurface(stage, 'vtol', 'rajas-gl');
+    return { focus: () => {}, destroy: () => preview.remove() };
+  }
   const canvas = renderer.domElement;
   canvas.className = 'rajas-gl';
   stage.prepend(canvas);
@@ -628,8 +639,9 @@ export function mountRajasShowcase(stage) {
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.position.z = width < 700 ? 15.2 : 9.6;
-    camera.lookAt(0, width < 700 ? -.55 : -.05, 0);
+    const compact = height <= 144;
+    camera.position.z = compact ? 10.4 : width < 700 ? 15.2 : 9.6;
+    camera.lookAt(0, width < 700 && !compact ? -.55 : -.05, 0);
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -641,9 +653,10 @@ export function mountRajasShowcase(stage) {
   function tick(now) {
     raf = requestAnimationFrame(tick);
     if (!rajasVisible) return;
-    const t = Math.max(0, (now - start) * .001);
-    curYaw = THREE.MathUtils.lerp(curYaw, targetYaw + Math.sin(t * .45) * .12, .05);
-    curPitch = THREE.MathUtils.lerp(curPitch, targetPitch + Math.cos(t * .38) * .04, .05);
+    const t = reducedMotion.matches ? 0 : Math.max(0, (now - start) * .001);
+    const blend = reducedMotion.matches ? 1 : .05;
+    curYaw = THREE.MathUtils.lerp(curYaw, targetYaw + Math.sin(t * .45) * .12, blend);
+    curPitch = THREE.MathUtils.lerp(curPitch, targetPitch + Math.cos(t * .38) * .04, blend);
     rig.rotation.set(curPitch, curYaw, Math.sin(t * .8) * .025);
     rig.position.y = Math.sin(t * 1.2) * .08;
     renderer.render(scene, camera);
@@ -657,7 +670,7 @@ export function mountRajasShowcase(stage) {
       const geos = new Set(), mats = new Set();
       scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
       mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
-      environment?.dispose(); renderer.dispose();
+      environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
     }
   };
 }
@@ -675,7 +688,12 @@ export function mountSideSpotlight(stage) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .96;
     const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
     environment = gen.fromScene(room, .035); scene.environment = environment.texture; room.dispose(); gen.dispose();
-  } catch { return () => { }; }
+  } catch {
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+    const preview = previewSurface(stage, 'cargo', 'spotlight-gl');
+    return () => preview.remove();
+  }
   const canvas = renderer.domElement;
   canvas.className = 'spotlight-gl';
   stage.prepend(canvas);
@@ -719,6 +737,7 @@ export function mountSideSpotlight(stage) {
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.position.z = width < 680 ? 11.2 : 8.8;
+    camera.zoom = width < 680 ? Math.min(1.8, camera.aspect * .83) : 1;
     camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize);
@@ -728,12 +747,13 @@ export function mountSideSpotlight(stage) {
   function tick(now) {
     raf = requestAnimationFrame(tick);
     if (!spotVisible) return;
-    const t = Math.max(0, (now - start) * .001);
+    const still = reducedMotion.matches;
+    const t = still ? 0 : Math.max(0, (now - start) * .001);
     const tx = inView ? (-.35 + pointerX * .55) : -4.5;
-    rig.position.x = THREE.MathUtils.lerp(rig.position.x, tx, .045);
+    rig.position.x = still ? -.35 : THREE.MathUtils.lerp(rig.position.x, tx, .045);
     rig.position.y = -.1 + Math.sin(t * 1.2) * .07;
-    rig.rotation.y = THREE.MathUtils.lerp(rig.rotation.y, Math.PI / 2 - .28 + pointerX * .22 + Math.sin(t * .45) * .08, .05);
-    rig.rotation.x = THREE.MathUtils.lerp(rig.rotation.x, .08 + pointerY * .08, .05);
+    rig.rotation.y = still ? Math.PI / 2 - .28 : THREE.MathUtils.lerp(rig.rotation.y, Math.PI / 2 - .28 + pointerX * .22 + Math.sin(t * .45) * .08, .05);
+    rig.rotation.x = still ? .08 : THREE.MathUtils.lerp(rig.rotation.x, .08 + pointerY * .08, .05);
     strobe.visible = Math.sin(t * 5.5) > 0;
     renderer.render(scene, camera);
   }
@@ -745,6 +765,6 @@ export function mountSideSpotlight(stage) {
     const geos = new Set(), mats = new Set();
     scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
     mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
-    environment?.dispose(); renderer.dispose();
+    environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
   };
 }
