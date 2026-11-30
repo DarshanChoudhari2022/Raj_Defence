@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 // The scene is an exterior display miniature in arbitrary scene units.
 function makeModel(design, shaded) {
   const model = new THREE.Group();
@@ -375,6 +377,9 @@ export function mountCarousel(stage, items, onSelect) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.position.z = width < 700 ? 13.8 : 9.2;
+    // Frame the selected model by stage width on phones so its wings stay in view.
+    camera.zoom = width < 700 ? Math.min(camera.aspect, 2.5) : 1;
+    camera.lookAt(0, -.1, 0);
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -405,15 +410,17 @@ export function mountCarousel(stage, items, onSelect) {
     raf = requestAnimationFrame(tick);
     if (!visibleInView) return;
     const dt = Math.min(.05, (now - lastFrame) / 1000); lastFrame = now;
-    if (!dragging && !hovered && now - lastSwitch > 4200) setIndex(active + 1);
-    const damp = 1 - Math.exp(-7.5 * dt);
-    const bob = Math.sin((now - startTime) * .0015) * .09;
-    const idleYaw = dragging ? 0 : Math.sin((now - startTime) * .0007) * .14;
+    const still = reducedMotion.matches;
+    if (!still && !dragging && !hovered && now - lastSwitch > 4200) setIndex(active + 1);
+    const damp = still ? 1 : 1 - Math.exp(-7.5 * dt);
+    const elapsed = still ? 0 : now - startTime;
+    const bob = Math.sin(elapsed * .0015) * .09;
+    const idleYaw = dragging ? 0 : Math.sin(elapsed * .0007) * .14;
     slots.forEach((slot, i) => {
       const off = wrapOffset(i);
       const visible = Math.abs(off) <= 1;
       const mobile = stageWidth < 700;
-      const tx = off === 0 ? 0 : (off < 0 ? -1 : 1) * (mobile ? 8.6 : 7.4);
+      const tx = off === 0 ? 0 : (off < 0 ? -1 : 1) * (mobile ? 6.0 : 7.4);
       const ty = off === 0 ? bob : .55;
       const tz = off === 0 ? .9 : -5.6;
       const ts = (off === 0 ? (mobile ? 1.05 : 1.38) : (mobile ? .55 : .72)) * slot.baseScale;
@@ -426,8 +433,8 @@ export function mountCarousel(stage, items, onSelect) {
       slot.ry = THREE.MathUtils.lerp(slot.ry, tryRot, damp);
       slot.group.position.set(slot.x, slot.y, slot.z);
       slot.group.scale.setScalar(slot.s);
-      slot.group.rotation.set(trx, slot.ry, off === 0 ? Math.sin((now - startTime) * .0011) * .03 : 0);
-      slot.group.visible = visible || Math.abs(slot.x) < 9.0;
+      slot.group.rotation.set(trx, slot.ry, off === 0 ? Math.sin(elapsed * .0011) * .03 : 0);
+      slot.group.visible = visible;
     });
     renderer.render(scene, camera);
   }
@@ -558,6 +565,7 @@ export function mountGasSchematic(stage) {
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.position.z = width < 680 ? 15.8 : 11.4;
+    camera.zoom = width < 680 ? Math.min(1.6, camera.aspect * .85) : 1;
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -565,7 +573,7 @@ export function mountGasSchematic(stage) {
 
   let start = performance.now();
   function tick(now) {
-    const elapsed = Math.max(0, (now - start) * .001);
+    const elapsed = reducedMotion.matches ? 0 : Math.max(0, (now - start) * .001);
     pulses.forEach(p => {
       const u = ((p.t + elapsed * .32) % 1 + 1) % 1;
       p.mesh.position.copy(pipeCurve.getPointAt(u));
@@ -642,9 +650,10 @@ export function mountRajasShowcase(stage) {
   function tick(now) {
     raf = requestAnimationFrame(tick);
     if (!rajasVisible) return;
-    const t = Math.max(0, (now - start) * .001);
-    curYaw = THREE.MathUtils.lerp(curYaw, targetYaw + Math.sin(t * .45) * .12, .05);
-    curPitch = THREE.MathUtils.lerp(curPitch, targetPitch + Math.cos(t * .38) * .04, .05);
+    const t = reducedMotion.matches ? 0 : Math.max(0, (now - start) * .001);
+    const blend = reducedMotion.matches ? 1 : .05;
+    curYaw = THREE.MathUtils.lerp(curYaw, targetYaw + Math.sin(t * .45) * .12, blend);
+    curPitch = THREE.MathUtils.lerp(curPitch, targetPitch + Math.cos(t * .38) * .04, blend);
     rig.rotation.set(curPitch, curYaw, Math.sin(t * .8) * .025);
     rig.position.y = Math.sin(t * 1.2) * .08;
     renderer.render(scene, camera);
@@ -720,6 +729,7 @@ export function mountSideSpotlight(stage) {
     renderer.setSize(width, height);
     camera.aspect = width / height;
     camera.position.z = width < 680 ? 11.2 : 8.8;
+    camera.zoom = width < 680 ? Math.min(1.8, camera.aspect * .83) : 1;
     camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize);
@@ -729,12 +739,13 @@ export function mountSideSpotlight(stage) {
   function tick(now) {
     raf = requestAnimationFrame(tick);
     if (!spotVisible) return;
-    const t = Math.max(0, (now - start) * .001);
+    const still = reducedMotion.matches;
+    const t = still ? 0 : Math.max(0, (now - start) * .001);
     const tx = inView ? (-.35 + pointerX * .55) : -4.5;
-    rig.position.x = THREE.MathUtils.lerp(rig.position.x, tx, .045);
+    rig.position.x = still ? -.35 : THREE.MathUtils.lerp(rig.position.x, tx, .045);
     rig.position.y = -.1 + Math.sin(t * 1.2) * .07;
-    rig.rotation.y = THREE.MathUtils.lerp(rig.rotation.y, Math.PI / 2 - .28 + pointerX * .22 + Math.sin(t * .45) * .08, .05);
-    rig.rotation.x = THREE.MathUtils.lerp(rig.rotation.x, .08 + pointerY * .08, .05);
+    rig.rotation.y = still ? Math.PI / 2 - .28 : THREE.MathUtils.lerp(rig.rotation.y, Math.PI / 2 - .28 + pointerX * .22 + Math.sin(t * .45) * .08, .05);
+    rig.rotation.x = still ? .08 : THREE.MathUtils.lerp(rig.rotation.x, .08 + pointerY * .08, .05);
     strobe.visible = Math.sin(t * 5.5) > 0;
     renderer.render(scene, camera);
   }
