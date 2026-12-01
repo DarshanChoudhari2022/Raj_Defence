@@ -595,19 +595,80 @@ export function mountGasSchematic(stage) {
   };
 }
 
+// Section and length lines for one part, following its own surface (no triangle diagonals).
+function wireLines(geometry) {
+  const points = [], position = geometry.attributes.position, p = geometry.parameters;
+  const edge = (a, b) => points.push(position.getX(a), position.getY(a), position.getZ(a), position.getX(b), position.getY(b), position.getZ(b));
+  // columns x rows of vertices; draws every nth line in each direction, always including the last
+  const grid = (columns, rows, at, columnStep, rowStep) => {
+    for (let c = 0; c < columns; c++) if (c % columnStep === 0) for (let r = 0; r < rows - 1; r++) edge(at(c, r), at(c, r + 1));
+    for (let r = 0; r < rows; r++) if (r % rowStep === 0 || r === rows - 1) for (let c = 0; c < columns - 1; c++) edge(at(c, r), at(c + 1, r));
+  };
+  if (geometry.type === 'LatheGeometry') {
+    const rows = p.points.length;
+    grid(p.segments + 1, rows, (c, r) => c * rows + r, 4, 4);
+  } else if (geometry.type === 'SphereGeometry') {
+    const w = p.widthSegments, h = p.heightSegments;
+    // small parts such as rotor blades get fewer lines so they do not turn solid
+    const fine = w >= 32;
+    grid(w + 1, h + 1, (c, r) => r * (w + 1) + c, Math.round(w / (fine ? 10 : 4)), Math.round(h / (fine ? 6 : 2)));
+  } else if (geometry.type === 'CylinderGeometry') {
+    const around = p.radialSegments;
+    const ring = (radius, y) => {
+      for (let i = 0; i < around; i++) {
+        const a = i / around * Math.PI * 2, b = (i + 1) / around * Math.PI * 2;
+        points.push(Math.sin(a) * radius, y, Math.cos(a) * radius, Math.sin(b) * radius, y, Math.cos(b) * radius);
+      }
+    };
+    const top = p.height / 2;
+    ring(p.radiusTop, top); ring(p.radiusBottom, -top);
+    if (p.radiusTop > .05) { ring(p.radiusTop * .55, top); ring((p.radiusTop + p.radiusBottom) / 2, 0); }
+    for (let i = 0; i < around; i += Math.max(1, Math.round(around / 8))) {
+      const a = i / around * Math.PI * 2;
+      points.push(Math.sin(a) * p.radiusTop, top, Math.cos(a) * p.radiusTop, Math.sin(a) * p.radiusBottom, -top, Math.cos(a) * p.radiusBottom);
+    }
+  } else {
+    // wings and tail: 24 points around each cross-section
+    const around = 24, sections = position.count / around;
+    grid(around + 1, sections, (c, r) => r * around + c % around, 3, 2);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+}
+// Technical drawing look: hidden lines show faintly through a glassy skin, near lines are crisper.
+function drawAsWireframe(model) {
+  const ink = 0xeeeee4, orange = 0xfa681c;
+  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const skin = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 n, v; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }',
+    // brightest where the surface turns away, which draws a soft true silhouette
+    fragmentShader: 'varying vec3 n, v; void main(){ float rim = 1. - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(.93, .93, .89, .035 + .55 * pow(rim, 3.)); }'
+  });
+  const line = (color, opacity, depthTest) => new THREE.LineBasicMaterial({ color, opacity, depthTest, transparent: true, depthWrite: false });
+  const hidden = line(ink, .11, false), near = line(ink, .5, true), accent = line(orange, .9, true);
+  const parts = [], originals = new Set();
+  model.traverse(item => { if (item.isMesh) parts.push(item); });
+  parts.forEach(part => {
+    const orangePart = part.material.color.getHex() === orange;
+    originals.add(part.material);
+    part.material = depthOnly;
+    const lines = wireLines(part.geometry);
+    [[new THREE.LineSegments(lines, hidden), 1], [new THREE.Mesh(part.geometry, skin), 2], [new THREE.LineSegments(lines, orangePart ? accent : near), 3]]
+      .forEach(([layer, order]) => { layer.renderOrder = order; part.add(layer); });
+  });
+  originals.forEach(material => material.dispose());
+}
+
 export function mountRajasShowcase(stage) {
-  let renderer, environment, raf = 0;
+  let renderer, raf = 0;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 100);
   camera.position.set(0, 1.8, 9.6);
   camera.lookAt(0, -.05, 0);
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(2); // always drawn at 2x so the fine lines stay smooth
     renderer.setClearColor(0x000000, 0);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .94;
-    const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
-    environment = gen.fromScene(room, .035); scene.environment = environment.texture; room.dispose(); gen.dispose();
   } catch {
     renderer?.dispose();
     renderer?.forceContextLoss();
@@ -617,15 +678,17 @@ export function mountRajasShowcase(stage) {
   const canvas = renderer.domElement;
   canvas.className = 'rajas-gl';
   stage.prepend(canvas);
-  scene.add(new THREE.HemisphereLight(0xfffdf5, 0x40442d, 1.25));
-  const key = new THREE.DirectionalLight(0xfff2d6, 2.0); key.position.set(-3, 8, 6); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xd2e4ff, 1.5); rim.position.set(5, 4, -5); scene.add(rim);
-
-  const { model } = makeModel('vtol', true);
+  const { model } = makeModel('vtol', false);
+  drawAsWireframe(model);
   const rig = new THREE.Group();
   rig.add(model);
   rig.scale.setScalar(1.08);
   scene.add(rig);
+  // centre the airframe on the pivot and measure its widest reach, so the camera can frame it at any size
+  const bounds = new THREE.Box3().setFromObject(rig);
+  const size = bounds.getSize(new THREE.Vector3());
+  model.position.sub(bounds.getCenter(new THREE.Vector3()).divideScalar(rig.scale.x));
+  const reach = Math.max(size.x, size.z) / 2;
 
   let targetYaw = -Math.PI / 2 + .22, targetPitch = .16;
   function focus(index) {
@@ -639,9 +702,9 @@ export function mountRajasShowcase(stage) {
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    const compact = height <= 144;
-    camera.position.z = compact ? 10.4 : width < 700 ? 15.2 : 9.6;
-    camera.lookAt(0, width < 700 && !compact ? -.55 : -.05, 0);
+    const distance = reach / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) * 1.16;
+    camera.position.set(0, distance * .19, distance);
+    camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
   }
   const observer = new ResizeObserver(resize);
@@ -670,7 +733,7 @@ export function mountRajasShowcase(stage) {
       const geos = new Set(), mats = new Set();
       scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
       mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
-      environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      renderer.dispose(); renderer.forceContextLoss();
     }
   };
 }
