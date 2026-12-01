@@ -38,6 +38,14 @@ const rajasMissions=[
  ['Convoy Overwatch',['Multi-hour route reconnaissance ahead of moving ground convoys.','Real-time hazard identification across mountainous and remote corridors.','One shared hydrogen power family simplifies unit logistics.']],
  ['Artillery Spotting',['High-aspect-ratio wing flight for stable long-range observation.','Accurate target acquisition and post-strike assessment.','Indigenous design with domestic Indian supply chain.']]
 ];
+// Mission map layout, drawn for a 390px phone stage and a 1440px desktop stage; x values scale with the stage.
+// Each row: [mission, label x, label y, pin x, pin y, line start x, line start y]
+const missionLayouts={
+ phone:{width:390,cy:228,rows:[[0,110,30,110,64,156,182],[1,280,30,280,64,234,182],[4,64,100,64,134,118,198],[2,326,100,326,134,272,198],[5,64,354,64,320,118,262],[3,326,354,326,320,272,262],[6,112,424,112,390,156,280],[7,278,424,278,390,234,280]]},
+ wide:{width:1440,cy:214,rows:[[0,386,70,511,70,610,150],[1,962,64,850,64,800,146],[2,1146,164,1042,164,900,196],[3,1118,284,1010,284,900,262],[4,320,272,435,272,540,246],[5,392,368,492,368,600,308],[6,846,396,742,396,736,330],[7,1086,372,1004,372,862,310]]}
+};
+// where each two-line phone label breaks
+const missionBreaks=['Border & LoC','Communication','Security','Emergency','Coastal &','Critical','Convoy','Artillery'];
 const timelinePhases=[
  ['PHASE 01','GAS ENGINEERING HERITAGE','Raj Process Equipments & Systems builds industrial biogas, PSA purification, and 200–250 bar compressed-gas plants in Pune.'],
  ['PHASE 02','GREEN HYDROGEN INFRASTRUCTURE','Turnkey electrolysis-based green hydrogen generation, ~99.99% gas purification, and high-pressure storage testbeds.'],
@@ -46,6 +54,15 @@ const timelinePhases=[
  ['PHASE 05','MULTI-DOMAIN EXPANSION','Maritime deck-launched UAV, air-independent fuel-cell UUV, Hydrogen ISR, and Loitering Munition programmes.'],
  ['PHASE 06','NEXT-GEN DEVELOPMENT','100 kg Heavy-Lift Hydrogen VTOL logistics aircraft and rapid-launch Counter-Drone Interceptor UAV.']
 ];
+// Positions are fractions of the hero photo and are illustrative. Update them when the photo changes.
+const powerPoints=[
+ {x:60,y:73,wire:130,flip:true,symbol:'zap',title:'Fuel cell for cruise',text:'Steady power in forward flight'},
+ {x:68.1,y:64.8,wire:186,symbol:'battery-charging',title:'Battery buffer for lift',text:'Powers vertical take-off'},
+ {x:86.8,y:72.6,wire:162,flip:true,symbol:'plane',title:'Fixed wing for range',text:'Less energy than hovering'}
+];
+function heroPoints() {
+ return '<div class="hero-frame hero-overlay"><ul class="hero-scene" aria-label="How the hydrogen hybrid system works">' + powerPoints.map(p=>'<li class="point'+(p.flip?' flip':'')+'" style="left:'+p.x+'%;top:'+p.y+'%;--wire:'+p.wire+'px"><div class="point-card">'+icon(p.symbol)+'<span><strong>'+p.title+'</strong><small>'+p.text+'</small></span></div></li>').join('') + '</ul></div>';
+}
 // "Why hydrogen" copy follows the company content document.
 const flightStates=[
  {key:'lift',symbol:'battery-charging',title:'Battery buffer for lift',text:'Take-off and landing need a short burst of high power. A small battery supplies it, then recharges from the fuel cell in flight.'},
@@ -162,18 +179,13 @@ function revealOnScroll() {
  main.querySelectorAll('[data-reveal]').forEach(node=>{node.classList.add('will-reveal');revealObserver.observe(node);});
 }
 function home() {
- const missionNodes=rajasMissions.map(([title],i)=>'<button type="button" class="mission-node pos-'+i+'" style="--mission-index:'+i+'" data-mission="'+i+'" aria-expanded="false" aria-controls="mission-popover"><span>'+title+'</span><b aria-hidden="true">+</b></button>').join('');
+ const escapeText=text=>text.replace(/&/g,'&amp;');
+ const missionNodes=rajasMissions.map(([title],i)=>'<button type="button" class="mission-node" data-mission="'+i+'" aria-pressed="'+(i===0)+'" aria-controls="mission-detail"><span>'+escapeText(missionBreaks[i])+' </span><span>'+escapeText(title.slice(missionBreaks[i].length+1))+'</span></button>').join('');
+ const missionMarks=rajasMissions.map((_,i)=>'<i class="mission-pin'+(i===0?' on':'')+'" aria-hidden="true"></i>').join('');
+ const missionLines=rajasMissions.map((_,i)=>'<line class="mission-line'+(i===0?' on':'')+'" pathLength="1"/>').join('');
+ const [firstMission,firstPoints]=rajasMissions[0];
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
- return '<section class="vhero" aria-labelledby="hero-title">' +
- '<video class="vhero-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><div class="vhero-shade" aria-hidden="true"></div>' +
- '<button type="button" class="vhero-toggle" data-video-toggle aria-label="Play background video"><span class="vhero-icon-play">'+icon('play')+'</span><span class="vhero-icon-pause">'+icon('pause')+'</span></button>' +
- '<div class="vhero-copy"><span class="vhero-mark" aria-hidden="true"></span>' +
- '<h1 id="hero-title"><span class="line"><span>Hydrogen-powered</span></span> <span class="line"><span>unmanned systems.</span></span> <span class="line accent"><span>Built in India.</span></span></h1>' +
- '<p>Raj Defence and Aerospace designs and manufactures long-endurance hydrogen fuel-cell drones for the armed forces, central armed police forces and homeland security agencies.</p>' +
- '<div class="vhero-actions"><a class="vh-btn vh-primary" href="#/contact">Request a briefing'+icon('arrow-right')+'</a><button type="button" class="vh-btn vh-ghost" data-panel="capability">'+icon('file-text')+'Capability statement</button></div>' +
- '<div class="vhero-links"><button type="button" class="vh-link" data-film="overview"><span>'+icon('play')+'</span>Watch overview</button><a class="vh-link" href="#/systems/rjs-h1/configuration"><span>'+icon('rotate-3d')+'</span>View RJS-H1 in 3D</a></div></div>' +
- '<ul class="vhero-power" aria-label="How the hydrogen hybrid system works"><li>'+icon('zap')+'Fuel cell for cruise</li><li>'+icon('battery-charging')+'Battery buffer for lift</li><li>'+icon('plane')+'Fixed wing for range</li></ul>' +
  const portraitHero=window.matchMedia('(max-width:900px) and (orientation:portrait)');
  const heroSrc=portraitHero.matches?'assets/hero-film-mobile.mp4?v=2':'assets/hero-film.mp4?v=2';
  const heroPoster=portraitHero.matches?'assets/hero-film-mobile-poster.webp?v=2':'assets/hero-film-poster.webp?v=2';
@@ -202,9 +214,8 @@ function home() {
  '</section>' +
  '<section class="rajas-missions" id="rajas-missions" aria-labelledby="missions-heading">' +
  '<h2 id="missions-heading">Capabilities and typical missions<br>for RAJAS RJS-H1<span class="dot">.</span></h2>' +
- '<div class="missions-arena" id="missions-arena"><div class="mission-orbit">' + missionNodes + '</div>' +
- '<button type="button" class="mission-motion" aria-pressed="false">Pause orbit</button>' +
- '<div class="mission-popover" id="mission-popover" role="region" aria-labelledby="mp-title" hidden><div class="mission-popover-heading"><h3 id="mp-title"></h3><button type="button" class="mission-close" aria-label="Close mission details">'+icon('x')+'</button></div><ul id="mp-list"></ul></div></div>' +
+ '<div class="missions-arena" id="missions-arena"><svg class="mission-map" aria-hidden="true" focusable="false">' + missionLines + '</svg><div class="mission-shadow" aria-hidden="true"></div>' + missionMarks + '<div class="mission-list" role="group" aria-label="Missions">' + missionNodes + '</div></div>' +
+ '<div class="mission-detail" id="mission-detail" aria-live="polite"><h3 id="mp-title">' + escapeText(firstMission) + '</h3><ul id="mp-list">' + firstPoints.map(text=>'<li>'+text+'</li>').join('') + '</ul></div>' +
  '<div class="timeline-band" aria-label="Engineering and programme timeline"><div class="timeline-track">' + tlItems + '</div></div>' +
  '</section>' +
  '<section class="spotlight-band" id="heavy-lift-spotlight" aria-labelledby="spotlight-title">' +
@@ -357,55 +368,72 @@ function openSpotlight(stage){
  unmountSpotlight=loadNearbyScene(stage,({mountSideSpotlight})=>mountSideSpotlight(stage));
 }
 function openRajasMissions(arena){
- const pop=arena.querySelector('#mission-popover');
- const titleEl=pop.querySelector('#mp-title');
- const listEl=pop.querySelector('#mp-list');
+ const section=arena.closest('.rajas-missions');
+ const detail=section.querySelector('.mission-detail');
+ const titleEl=detail.querySelector('#mp-title');
+ const listEl=detail.querySelector('#mp-list');
+ const map=arena.querySelector('.mission-map');
  const buttons=[...arena.querySelectorAll('[data-mission]')];
- const motionButton=arena.querySelector('.mission-motion');
- motionButton.addEventListener('click',()=>{
-  const paused=motionButton.getAttribute('aria-pressed')==='true';
-  motionButton.setAttribute('aria-pressed',String(!paused));
- });
- let activeIdx=-1;
- let ctrl;
- function closeMission(restoreFocus){
-  if(activeIdx===-1)return;
-  const button=buttons[activeIdx];
-  button.setAttribute('aria-expanded','false');
-  button.querySelector('b').textContent='+';
-  activeIdx=-1;
-  pop.hidden=true;
-  if(restoreFocus)button.focus({preventScroll:true});
- }
- buttons.forEach((button,idx)=>{
-  button.addEventListener('click',()=>{
-   const wasOpen=activeIdx===idx;
-   closeMission(false);
-   if(wasOpen)return;
-   activeIdx=idx;
-   button.setAttribute('aria-expanded','true');
-   button.querySelector('b').textContent='−';
-   const [title,items]=rajasMissions[idx];
-   titleEl.textContent=title;
-   const entries=items.map(text=>{
-    const item=document.createElement('li');
-    item.textContent=text;
-    return item;
-   });
-   listEl.replaceChildren(...entries);
-   pop.hidden=false;
-   ctrl?.focus(idx);
+ const pins=[...arena.querySelectorAll('.mission-pin')];
+ const lines=[...map.querySelectorAll('line')];
+ const wide=window.matchMedia('(min-width:901px)');
+ const set=(node,attributes)=>Object.entries(attributes).forEach(([key,value])=>node.setAttribute(key,value));
+ function layout(){
+  const width=arena.clientWidth,height=arena.clientHeight;
+  if(!width)return;
+  const plan=wide.matches?missionLayouts.wide:missionLayouts.phone;
+  const scale=width/plan.width,centre=width/2;
+  // the aircraft and its hairlines stop growing past the drawn size
+  const x=value=>centre+(value-plan.width/2)*scale;
+  arena.style.setProperty('--craft-y',plan.cy+'px');
+  set(map,{viewBox:'0 0 '+width+' '+height});
+  plan.rows.forEach(([i,lx,ly,px,py,sx,sy])=>{
+   const half=buttons[i].offsetWidth/2;
+   const labelX=Math.min(width-half-4,Math.max(half+4,x(lx)));
+   let pinX=x(px),pinY=py;
+   // side pins sit just beyond the end of their label, so narrow screens cannot push a pin into the text
+   if(py===ly)pinX=px>lx?Math.max(pinX,labelX+half+10):Math.min(pinX,labelX-half-10);
+   else pinX=labelX;
+   buttons[i].style.left=labelX+'px';buttons[i].style.top=ly+'px';
+   pins[i].style.left=pinX+'px';pins[i].style.top=pinY+'px';
+   set(lines[i],{x1:x(sx),y1:sy,x2:pinX,y2:pinY});
   });
- });
- pop.querySelector('.mission-close').addEventListener('click',()=>closeMission(true));
- arena.addEventListener('keydown',event=>{
-  if(event.key==='Escape')closeMission(true);
- });
- unmountRajas=loadNearbyScene(arena,({mountRajasShowcase})=>{
+ }
+ const resizer=new ResizeObserver(layout);
+ resizer.observe(arena);
+ wide.addEventListener('change',layout);
+ document.fonts?.ready.then(layout);
+ layout();
+ const reduced=window.matchMedia('(prefers-reduced-motion:reduce)');
+ let activeIdx=0;
+ let ctrl;
+ function select(idx){
+  if(idx===activeIdx)return;
+  activeIdx=idx;
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===idx)));
+  [pins,lines].forEach(marks=>marks.forEach((mark,i)=>mark.classList.toggle('on',i===idx)));
+  // the selected line is drawn last so it stays on top
+  map.append(lines[idx]);
+  const [title,items]=rajasMissions[idx];
+  titleEl.textContent=title;
+  listEl.replaceChildren(...items.map(text=>{
+   const item=document.createElement('li');
+   item.textContent=text;
+   return item;
+  }));
+  ctrl?.focus(idx);
+  if(reduced.matches)return;
+  const ease='cubic-bezier(.23,1,.32,1)';
+  lines[idx].animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:220,easing:ease});
+  [titleEl,listEl].forEach(node=>node.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:220,easing:ease}));
+ }
+ buttons.forEach((button,idx)=>button.addEventListener('click',()=>select(idx)));
+ const unload=loadNearbyScene(arena,({mountRajasShowcase})=>{
   ctrl=mountRajasShowcase(arena);
-  if(activeIdx!==-1)ctrl.focus(activeIdx);
+  ctrl.focus(activeIdx);
   return ctrl.destroy;
  });
+ unmountRajas=()=>{resizer.disconnect();wide.removeEventListener('change',layout);unload();};
 }
 function openGasSchematic(stage){
  const section=stage.closest('.gas-schematic');
@@ -554,7 +582,7 @@ function animatePage(){
  if(!window.gsap || reduceMotion.matches)return;
  gsap.registerPlugin(ScrollTrigger);
  motionContext=gsap.context(()=>{
-   if (main.querySelector('.vhero')) animateHero();
+   if (main.querySelector('.hero')) animateHero();
    const headings = main.querySelectorAll('.inner-copy h1, .contact h1, .config-copy h1');
    const paragraphs = main.querySelectorAll('.inner-copy p, .contact .marked p');
    if (headings.length) gsap.from(headings,{opacity:0,y:18,duration:.75,stagger:.09,ease:'power3.out'});
@@ -588,61 +616,6 @@ function scrambleText(el, duration=1100, delay=0){
  requestAnimationFrame(frame);
 }
 function animateHero(){
- const timeline=gsap.timeline({defaults:{ease:'power3.out',clearProps:'transform,opacity'}});
- // the letter scramble only suits left-aligned text; centred text on phones would jitter
- if(window.matchMedia('(min-width:901px)').matches){
-  main.querySelectorAll('.vhero h1 .line>span').forEach((span,i)=>scrambleText(span,950,i*140));
-  const sub=main.querySelector('.vhero-copy p');
-  if(sub){
-   sub.style.height=sub.offsetHeight+'px';sub.style.overflow='hidden';
-   scrambleText(sub,1200,260);
-   setTimeout(()=>{sub.style.height='';sub.style.overflow='';},1600);
-  }
- } else timeline.from('.vhero h1, .vhero-copy>p',{opacity:0,y:10,duration:.5,stagger:.07},.05);
- timeline
-  .from('.vhero-mark',{opacity:0,duration:.4},0)
-  .from('.vhero-actions, .vhero-links',{opacity:0,y:10,duration:.45,stagger:.06},.2)
-  .from('.vhero-power li',{opacity:0,y:8,duration:.4,stagger:.05},.35)
-  .from('.vhero .floating',{opacity:0,y:12,duration:.45},.45);
-}
-let heroVideoCleanup;
-// The background film plays only when wanted: visible, motion allowed, no data saver, and not paused by the visitor.
-function mountHeroVideo(){
- heroVideoCleanup?.();heroVideoCleanup=null;
- const hero=main.querySelector('.vhero');
- if(!hero)return;
- const video=hero.querySelector('video'),toggle=hero.querySelector('[data-video-toggle]');
- const phone=window.matchMedia('(max-width:600px) and (orientation:portrait)');
- let choice=null,visible=true,observer;
- const wanted=()=>choice??(!reduceMotion.matches&&!navigator.connection?.saveData);
- function show(){
-  const playing=!video.paused;
-  hero.classList.toggle('playing',playing);
-  toggle.setAttribute('aria-label',playing?'Pause background video':'Play background video');
- }
- function sync(){
-  if(wanted()&&visible&&!document.hidden){
-   if(!video.getAttribute('src'))video.src=video.dataset.src;
-   video.muted=true;
-   video.play().catch(show);
-  } else video.pause();
-  show();
- }
- function source(){
-  const name='assets/hero-'+(phone.matches?'phone':'wide');
-  video.poster=name+'.webp';
-  video.dataset.src=name+'.mp4';
-  if(video.getAttribute('src')){video.removeAttribute('src');video.load();}
-  sync();
- }
- toggle.addEventListener('click',()=>{choice=video.paused;sync();});
- video.addEventListener('play',show);video.addEventListener('pause',show);
- phone.addEventListener('change',source);
- reduceMotion.addEventListener('change',sync);
- document.addEventListener('visibilitychange',sync);
- if(window.IntersectionObserver){observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});observer.observe(hero);}
- source();
- heroVideoCleanup=()=>{observer?.disconnect();phone.removeEventListener('change',source);reduceMotion.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);video.pause();video.removeAttribute('src');video.load();};
  const film=main.querySelector('.hero-video');
  const lines=main.querySelectorAll('.hero h1 .line>span');
  if(!film)lines.forEach((span,i)=>scrambleText(span,950,i*140));
@@ -697,7 +670,6 @@ function render(){
  mountHeroVideo();
  revealOnScroll();
  mountFlight();
- mountHeroVideo();
 }
 let copyTimer;
 async function copyText(button){
@@ -766,7 +738,7 @@ window.addEventListener('resize',()=>{if(innerWidth>900)closeMenu();movePill();u
 document.fonts?.ready.then(()=>movePill());
 function updateHeader(){
  header.classList.toggle('scrolled',scrollY>24);
- const heroActions=main.querySelector('.vhero-actions');
+ const heroActions=main.querySelector('.hero-actions');
  header.classList.toggle('past-hero',!heroActions||heroActions.getBoundingClientRect().bottom<header.offsetHeight);
 }
 window.addEventListener('scroll',updateHeader,{passive:true});
