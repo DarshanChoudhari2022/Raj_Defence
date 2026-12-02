@@ -408,26 +408,32 @@ function openRajasMissions(arena){
  let activeIdx=0;
  let ctrl;
  function select(idx){
-  if(idx===activeIdx)return;
-  activeIdx=idx;
-  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===idx)));
-  [pins,lines].forEach(marks=>marks.forEach((mark,i)=>mark.classList.toggle('on',i===idx)));
-  // the selected line is drawn last so it stays on top
-  map.append(lines[idx]);
-  const [title,items]=rajasMissions[idx];
-  titleEl.textContent=title;
-  listEl.replaceChildren(...items.map(text=>{
-   const item=document.createElement('li');
-   item.textContent=text;
-   return item;
-  }));
-  ctrl?.focus(idx);
+  const changed=idx!==activeIdx;
+  if(changed){
+   activeIdx=idx;
+   buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===idx)));
+   [pins,lines].forEach(marks=>marks.forEach((mark,i)=>mark.classList.toggle('on',i===idx)));
+   // the selected line is drawn last so it stays on top
+   map.append(lines[idx]);
+   const [title,items]=rajasMissions[idx];
+   titleEl.textContent=title;
+   listEl.replaceChildren(...items.map(text=>{
+    const item=document.createElement('li');
+    item.textContent=text;
+    return item;
+   }));
+   ctrl?.focus(idx);
+  }
   if(reduced.matches)return;
   const ease='cubic-bezier(.23,1,.32,1)';
-  lines[idx].animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:220,easing:ease});
-  [titleEl,listEl].forEach(node=>node.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:220,easing:ease}));
+  buttons[idx].animate([{transform:'translate(-50%,-50%) scale(.93)'},{transform:'translate(-50%,-50%) scale(1.05)'},{transform:'translate(-50%,-50%) scale(1)'}],{duration:260,easing:ease});
+  pins[idx].animate([{transform:'translate(-50%,-50%) scale(.7)',boxShadow:'0 0 0 0 rgba(250,104,28,.75)'},{transform:'translate(-50%,-50%) scale(1.35)',boxShadow:'0 0 0 12px rgba(250,104,28,0)'},{transform:'translate(-50%,-50%) scale(1)',boxShadow:'0 0 0 0 rgba(250,104,28,0)'}],{duration:420,easing:ease});
+  if(changed){
+   lines[idx].animate([{strokeDashoffset:1},{strokeDashoffset:0}],{duration:220,easing:ease});
+   [titleEl,listEl].forEach(node=>node.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:220,easing:ease}));
+  }
  }
- buttons.forEach((button,idx)=>button.addEventListener('click',()=>select(idx)));
+ [buttons,pins,lines].forEach(group=>group.forEach((el,idx)=>el.addEventListener('click',()=>select(idx))));
  const unload=loadNearbyScene(arena,({mountRajasShowcase})=>{
   ctrl=mountRajasShowcase(arena);
   ctrl.focus(activeIdx);
@@ -505,12 +511,29 @@ function openViewer(s) {
 document.addEventListener('change',event=>{
  if(event.target.id==='model-choice')location.hash='/systems/'+event.target.value+'/configuration';
 });
-function setSpot(index) {
+function setSpot(index,notify=false) {
  const hotSpots=activeModel.points;
  selected=(index+hotSpots.length)%hotSpots.length;
- document.querySelector('#spot-text').innerHTML='<h2>'+hotSpots[selected][0]+'</h2><p>'+hotSpots[selected][1]+'</p>';
+ const textEl=document.querySelector('#spot-text');
+ textEl.innerHTML='<h2>'+hotSpots[selected][0]+'</h2><p>'+hotSpots[selected][1]+'</p>';
  document.querySelector('#spot-counter').textContent=(selected+1)+' / '+hotSpots.length;
- document.querySelectorAll('[data-spot]').forEach((node,i)=>node.setAttribute('aria-pressed',String(i===selected)));
+ const spots=[...document.querySelectorAll('[data-spot]')];
+ spots.forEach((node,i)=>node.setAttribute('aria-pressed',String(i===selected)));
+ if(!notify||reduceMotion.matches)return;
+ const ease='cubic-bezier(.23,1,.32,1)';
+ const info=textEl.closest('.component-info');
+ info?.animate([
+  {backgroundColor:'rgba(250,104,28,.16)',borderTopColor:'#fa681c',boxShadow:'inset 3px 0 0 #fa681c, 0 0 26px rgba(250,104,28,.22)'},
+  {backgroundColor:'rgba(250,104,28,.05)',borderTopColor:'rgba(250,104,28,.55)',boxShadow:'inset 3px 0 0 rgba(250,104,28,.5), 0 0 10px rgba(250,104,28,.08)',offset:.45},
+  {backgroundColor:'transparent',borderTopColor:'rgba(255,255,255,.21)',boxShadow:'inset 0 0 0 transparent, 0 0 0 transparent'}
+ ],{duration:750,easing:ease});
+ textEl.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:260,easing:ease});
+ textEl.querySelector('h2')?.animate([{color:'#ff9a5c',textShadow:'0 0 14px rgba(250,104,28,.65)'},{color:'#f8f7f2',textShadow:'none'}],{duration:650,easing:ease});
+ spots[selected]?.animate([
+  {transform:'translate(-50%,-50%) scale(.88)',boxShadow:'0 0 0 0 rgba(250,104,28,.85)'},
+  {transform:'translate(-50%,-50%) scale(1.18)',boxShadow:'0 0 0 14px rgba(250,104,28,0)'},
+  {transform:'translate(-50%,-50%) scale(1)',boxShadow:'0 0 0 4px #fff3'}
+ ],{duration:420,easing:ease});
 }
 function refreshIcons(){window.lucide?.createIcons();}
 function closeMenu(){header.classList.remove('open');document.body.classList.remove('menu-open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Open navigation');}
@@ -701,8 +724,8 @@ document.addEventListener('click',event=>{
  else if(node.hasAttribute('data-top')){window.scrollTo({top:0,behavior:reduceMotion.matches?'instant':'smooth'});main.focus({preventScroll:true});}
  else if(node.dataset.film)showFilm(node.dataset.film);
  else if(node.dataset.scroll)document.getElementById(node.dataset.scroll)?.scrollIntoView({behavior:reduceMotion.matches?'instant':'smooth',block:'start'});
- else if(node.hasAttribute('data-spot'))setSpot(Number(node.dataset.spot));
- else if(node.dataset.cycle)setSpot(selected+Number(node.dataset.cycle));
+ else if(node.hasAttribute('data-spot'))setSpot(Number(node.dataset.spot),true);
+ else if(node.dataset.cycle)setSpot(selected+Number(node.dataset.cycle),true);
  else if(node.matches('a[href^="#/"]')){closeMenu();if(dialog.open)dialog.close();if(node.hash===location.hash)window.scrollTo({top:0,behavior:'instant'});}
 });
 dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
