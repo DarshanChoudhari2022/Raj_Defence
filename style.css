@@ -188,7 +188,7 @@ video{display:block;width:100%;max-height:67vh;background:var(--footer)}
 .model-summary h1{font-size:clamp(1.6rem,2.35vw,2.45rem);line-height:1.1;letter-spacing:-.025em;margin:8px 0}
 .model-summary p{font-size:.95rem;color:var(--muted);line-height:1.5}
 .model-type{font-size:.7rem;text-transform:uppercase;font-weight:650;letter-spacing:.075em;color:var(--muted)}
-.component-info{min-height:125px;padding-top:14px;border-top:1px solid #ffffff36}
+.component-info{min-height:125px;padding:14px 12px 12px;margin:0 -12px;border-top:1px solid #ffffff36;border-radius:3px;transition:border-color .2s}
 .component-nav{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.75rem;margin-bottom:8px}
 .component-nav button,.orbit-controls button{display:grid;place-items:center;width:34px;height:34px}
 .component-nav button:hover{background:#ffffff18}
@@ -416,15 +416,16 @@ header.scrolled{background:rgba(32,34,22,.96);backdrop-filter:blur(10px);-webkit
 .rajas-missions>h2{text-align:center;font-size:clamp(1.45rem,2.3vw,2.25rem);font-weight:700;line-height:1.18;text-transform:none;letter-spacing:-.02em;padding:0 5%;color:var(--ink)}
 .rajas-missions>h2 .dot{color:var(--orange)}
 .missions-arena{position:relative;max-width:520px;height:454px;margin:6px auto 0}
-.mission-map{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.mission-line{stroke:#e0e1c4;stroke-opacity:.28;stroke-width:1;stroke-dasharray:1 1}
+.mission-map{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.mission-line{stroke:#e0e1c4;stroke-opacity:.28;stroke-width:1;stroke-dasharray:1 1;pointer-events:stroke;cursor:pointer}
 .mission-line.on{stroke:var(--orange);stroke-opacity:1;stroke-width:1.5}
 .mission-shadow,.missions-arena .rajas-gl{position:absolute;left:50%;top:var(--craft-y,228px);transform:translate(-50%,-50%);pointer-events:none}
 .mission-shadow{width:min(46%,240px);height:34px;margin-top:62px;background:radial-gradient(closest-side,#0b0d0699,transparent)}
 .missions-arena .rajas-gl{display:block;width:min(86%,340px);height:240px;object-fit:contain}
-.mission-pin{position:absolute;z-index:2;width:9px;height:9px;transform:translate(-50%,-50%);border:1.5px solid var(--orange);background:var(--base);pointer-events:none;transition:width .16s,height .16s,background-color .16s,border-color .16s}
+.mission-pin{position:absolute;z-index:4;width:9px;height:9px;transform:translate(-50%,-50%);border:1.5px solid var(--orange);background:var(--base);cursor:pointer;transition:width .16s,height .16s,background-color .16s,border-color .16s}
+.mission-pin::after{content:"";position:absolute;inset:-14px}
 .mission-pin.on{width:13px;height:13px;background:var(--orange);border-color:#fff}
-.mission-node{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:translate(-50%,-50%);min-width:96px;min-height:48px;padding:4px 6px;border-radius:3px;text-align:center;font-size:.75rem;font-weight:600;line-height:1.35;color:var(--muted);white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:color .16s,transform .16s cubic-bezier(.23,1,.32,1)}
+.mission-node{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:translate(-50%,-50%);min-width:96px;min-height:48px;padding:10px 14px;border-radius:3px;text-align:center;font-size:.75rem;font-weight:600;line-height:1.35;color:var(--muted);white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:color .16s,transform .16s cubic-bezier(.23,1,.32,1)}
 .mission-node[aria-pressed=true]{color:#fff;font-weight:750}
 .mission-node:active{transform:translate(-50%,-50%) scale(.96)}
 .mission-detail{max-width:520px;min-height:190px;margin:8px auto 0;padding:0 24px}
@@ -439,7 +440,7 @@ header.scrolled{background:rgba(32,34,22,.96);backdrop-filter:blur(10px);-webkit
  .missions-arena{max-width:1440px;height:440px;margin-top:18px}
  .mission-shadow{width:360px;height:44px;margin-top:104px}
  .missions-arena .rajas-gl{width:min(42%,600px);height:360px}
- .mission-node{flex-direction:row;gap:.3em;min-width:0;padding:4px 8px;font-size:clamp(.8125rem,1.1vw,.9375rem)}
+ .mission-node{flex-direction:row;gap:.3em;min-width:0;padding:10px 16px;font-size:clamp(.8125rem,1.1vw,.9375rem)}
  .mission-detail{display:grid;max-width:none;min-height:130px;justify-content:center;margin-top:12px}
  .mission-detail h3{justify-content:center;width:min(972px,100%)}
  .mission-detail h3::before,.mission-detail h3::after{max-width:240px}
@@ -586,6 +587,16 @@ header.scrolled{background:rgba(32,34,22,.96);backdrop-filter:blur(10px);-webkit
  .hero-video-toggle{grid-area:3/2;position:relative;inset:auto;align-self:center}
 }
 @media(max-width:900px) and (orientation:portrait){
+ .hero-with-video{grid-template-rows:1fr auto auto;padding:24px 18px 0}
+ .hero-with-video .hero-copy{grid-area:1/1/2/-1;align-self:center;text-align:center}
+ .hero-with-video .marked{flex-direction:column;align-items:center;gap:12px}
+ .hero-with-video .marker{width:48px;height:8px;background-size:8px 8px;clip-path:none}
+ .hero-with-video .hero-copy p{margin-inline:auto}
+ .hero-with-video .hero-actions{justify-content:center}
+ .hero-with-video .hero-3d-link{grid-area:2/1}
+ .hero-video-toggle{grid-area:2/2}
+ .hero-with-video .floating{grid-area:3/1/4/-1;justify-self:center}
+ .hero-with-video .hero-shade{background:linear-gradient(180deg,rgba(16,18,9,.45) 0%,rgba(16,18,9,.74) 45%,rgba(16,18,9,.52) 78%,#101209b8 100%)}
  .hero-with-video .hero-scene .hero-video{object-position:center}
 }
 @media(max-width:950px) and (max-height:500px) and (orientation:landscape){
@@ -655,7 +666,7 @@ header.scrolled{background:rgba(32,34,22,.96);backdrop-filter:blur(10px);-webkit
 /* the mover covers the drawing, so percentage translation follows the flight path */
 .why-mover{position:absolute;inset:0;pointer-events:none;will-change:transform}
 .why-craft{position:absolute;left:0;top:0;width:19%;aspect-ratio:800/388;transform:translate(-50%,-55%);filter:drop-shadow(0 14px 12px #11140780)}
-.why-craft img{width:100%;height:100%;object-fit:contain}
+.why-craft img{width:100%;height:100%;object-fit:contain;transform:scaleX(-1) rotate(22deg)}
 .why-explain{display:grid;gap:12px;padding:20px 36px 24px;border-top:1px solid var(--why-line)}
 .why-explain p{display:block;position:relative;padding-left:34px;font-size:1rem;font-weight:500;line-height:1.55}
 .why-explain p:before{content:"";position:absolute;left:0;top:.35em;width:14px;height:14px;background:var(--orange)}
