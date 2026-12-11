@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Missions, minimal direction</title>
+<!-- Mockup only. ?v=board (phone options), ?v=desktop. Mission text is the site's current text. -->
+<style>
+@font-face{font-family:M;src:url("../../assets/montserrat.ttf");font-weight:100 900}
+:root{--ink:#f8f7f2;--muted:#c9cab8;--orange:#fa681c;--hair:#e0e1c433}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:M,sans-serif;color:var(--ink);background:#d9dbd1;overflow:hidden}
+.screen{position:relative;width:390px;height:844px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#3a3d27 0%,#292b1b 55%,#1d1f13 100%)}
+h2{text-align:center;font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.01em}
+h2 em{font-style:normal;color:var(--orange)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 14px;background:#202216;border-bottom:1px solid #ffffff14}
+.bar img{height:30px}
+.burger{display:grid;gap:6px}.burger i{width:20px;height:2px;background:var(--ink)}
+.stage{position:relative}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.craft{position:absolute;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 24px 16px #0009)}
+.label{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:112px;min-height:48px;text-align:center;font-size:12px;font-weight:600;line-height:1.35;color:var(--muted);white-space:nowrap}
+.label.on{color:#fff;font-weight:750}
+.pin{position:absolute;width:9px;height:9px;transform:translate(-50%,-50%);border:1.5px solid var(--orange);background:#2b2d1d}
+.pin.on{width:13px;height:13px;background:var(--orange);border-color:#fff}
+.detail{padding:0 24px}
+.detail h3{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#ff9a5c}
+.detail h3:before,.detail h3:after{content:"";height:1px;background:var(--hair);flex:1}
+.detail h3:before{max-width:0}
+.detail p{margin-top:10px;font-size:13px;line-height:1.5;font-weight:500;color:#e8e9da}
+.detail p+p{margin-top:8px;padding-top:8px;border-top:1px solid var(--hair)}
+/* option B */
+.index{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;padding:0 20px;list-style:none}
+.index li{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--hair);font-size:12px;font-weight:600;line-height:1.35;color:var(--muted)}
+.index li:before{content:"";width:8px;height:8px;flex:none;border:1.5px solid var(--orange)}
+.index li.on{color:#fff;font-weight:750;border-top:2px solid var(--orange)}
+.index li.on:before{background:var(--orange)}
+/* board */
+.board{display:flex;gap:56px;padding:28px 48px 40px;align-items:flex-start}
+.col h4{margin-bottom:14px;font:700 20px Segoe UI,sans-serif;color:#232a10}
+.col .screen{border-radius:30px;box-shadow:0 26px 50px -20px #0008}
+/* desktop */
+.desk{width:1440px;height:730px;background:radial-gradient(ellipse at 50% 42%,#3a3d27 0%,#292b1b 58%,#202216 100%);padding-top:46px}
+.desk h2{font-size:34px;line-height:1.2}
+.desk .label{flex-direction:row;font-size:15px;min-width:0;gap:0}
+.desk .detail{position:absolute;left:0;right:0;bottom:26px;display:grid;grid-template-columns:repeat(3,300px);justify-content:center;column-gap:36px;text-align:left}
+.desk .detail h3{grid-column:1/-1;justify-content:center;margin-bottom:6px}.desk .detail h3:before{max-width:none}
+.desk .detail p{margin:0;padding:12px 0 0;border-top:1px solid var(--hair);font-size:13px}
+</style>
+</head>
+<body>
+<script>
+const missions=['Border & LoC|Surveillance','Communication|Support','Security|Deployment','Emergency|Deployment','Coastal &|Maritime Watch','Critical|Infrastructure','Convoy|Overwatch','Artillery|Spotting'];
+const text=['Persistent 5-hour aerial watch over forward sectors without runway infrastructure.','Live day/night EO/IR video feed to ground command stations.','Low acoustic and thermal signature from electric PEM fuel-cell propulsion.'];
+const logo='<div class="bar"><img src="../../assets/raj-logo.png" alt=""><span class="burger"><i></i><i></i></span></div>';
+const title='<h2>Capabilities and typical missions<br>for RAJAS RJS-H1<em>.</em></h2>';
+const detail='<div class="detail"><h3>Border &amp; LoC Surveillance</h3>'+text.map(t=>'<p>'+t+'</p>').join('')+'</div>';
+const craft=(w,y)=>'<img class="craft" src="vtol.webp" alt="" style="width:'+w+'px;top:'+y+'px">';
+// each label: [mission index, label x, label y, pin x, pin y, line start x, line start y]
+function constellation(w,h,cy,rx,ry,items,oneLine){
+ let svg='<svg viewBox="0 0 '+w+' '+h+'">';
+ for(const k of [1,.68])svg+='<ellipse cx="'+w/2+'" cy="'+cy+'" rx="'+rx*k+'" ry="'+ry*k+'" fill="none" stroke="#e0e1c4" stroke-opacity="'+(k===1?.16:.09)+'"/>';
+ let html='';
+ for(const [m,lx,ly,px,py,sx,sy] of items){
+  const on=m===0;
+  svg+='<line x1="'+sx+'" y1="'+sy+'" x2="'+px+'" y2="'+py+'" stroke="'+(on?'#fa681c':'#e0e1c4')+'" stroke-opacity="'+(on?1:.28)+'" stroke-width="'+(on?1.5:1)+'"/>';
+  html+='<span class="pin'+(on?' on':'')+'" style="left:'+px+'px;top:'+py+'px"></span><span class="label'+(on?' on':'')+'" style="left:'+lx+'px;top:'+ly+'px">'+(oneLine?missions[m].replace('|',' '):missions[m].replace('|','<br>'))+'</span>';
+ }
+ return svg+'</svg>'+html;
+}
+// phone, option A: labels above and below, hairlines to the aircraft
+const A=[[0,98,30,98,64,152,182],[1,292,30,292,64,238,182],[4,68,100,68,134,118,198],[2,322,100,322,134,272,198],
+ [5,68,354,68,320,118,262],[3,322,354,322,320,272,262],[6,98,424,98,390,152,280],[7,292,424,292,390,238,280]];
+const optionA='<div class="screen">'+logo+'<div style="padding:18px 12px 0">'+title+'</div><div class="stage" style="height:454px;margin-top:6px">'+constellation(390,454,228,176,178,A)+craft(330,228)+'</div><div style="margin-top:8px">'+detail+'</div></div>';
+// phone, option B: aircraft first, a quiet two-column index below
+const orbit='<svg viewBox="0 0 390 230">'+[1,.7].map((k,i)=>'<ellipse cx="195" cy="126" rx="'+168*k+'" ry="'+62*k+'" fill="none" stroke="#e0e1c4" stroke-opacity="'+(i?.1:.2)+'"/>').join('')+'<rect x="22" y="121" width="10" height="10" fill="#fa681c"/></svg>';
+const optionB='<div class="screen">'+logo+'<div style="padding:22px 12px 0">'+title+'</div><div class="stage" style="height:230px">'+orbit+craft(370,112)+'</div><ul class="index">'+[0,1,2,3,4,5,6,7].map(m=>'<li'+(m===0?' class="on"':'')+'>'+missions[m].replace('|','<br>')+'</li>').join('')+'</ul><div style="margin-top:18px">'+detail+'</div></div>';
+// desktop: today's label positions, quieter marks and no popup over the aircraft
+const D=[[0,386,70,511,70,610,150],[1,962,64,850,64,800,146],[2,1146,164,1042,164,900,196],[3,1118,284,1010,284,900,262],
+ [4,320,272,435,272,540,246],[5,392,368,492,368,600,308],[6,846,396,742,396,736,330],[7,1086,372,1004,372,862,310]];
+const desktop='<div class="desk screen" style="width:1440px;height:730px">'+title+'<div class="stage" style="height:440px;margin-top:18px">'+constellation(1440,440,214,420,182,D,true)+craft(600,214)+'</div>'+detail+'</div>';
+const v=new URLSearchParams(location.search).get('v');
+if(v==='desktop')document.body.innerHTML=desktop;
+else{document.body.innerHTML='<div class="board"><div class="col"><h4>A · Callouts around the aircraft</h4>'+optionA+'</div><div class="col"><h4>B · Aircraft with a quiet index</h4>'+optionB+'</div></div>';}
+</script>
+</body>
+</html>

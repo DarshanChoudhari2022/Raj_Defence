@@ -20,8 +20,11 @@ function makeModel(design, shaded) {
   const navGreen = finish(0x2fa84f, 0.2);
   const hiVis = finish(0xfa681c, 0.25);
   const accent = finish(design === 'underwater' ? 0xe39826 : design === 'maritime' ? 0x265d72 : 0x516141);
+  // `tag` names the assembly each part belongs to, so the exploded view can move them apart
+  let tag = 'fuselage';
   function mesh(geometry, material, x = 0, y = 0, z = 0) {
     const part = new THREE.Mesh(geometry, material);
+    part.userData.part = tag;
     part.position.set(x, y, z);
     model.add(part);
     return part;
@@ -102,9 +105,12 @@ function makeModel(design, shaded) {
   }
   const span = cargo ? 3.65 : design === 'survey' ? 4.05 : design === 'concept' ? 2.95 : 3.35;
   for (const side of [-1, 1]) {
+    tag = 'wing';
     surface([side * .12, .12, .18], [side * span, .25, -.47], .58, .20, pearl);
     surface([side * (span - .31), .248, -.42], [side * (span - .10), .251, -.45], .183, .17, accent);
+    tag = 'tail';
     surface([side * .065, .04, -1.89], [side * .96, .81, -2.5], .35, .105, pearl);
+    tag = 'wing';
     // Wingtip fairing + navigation light + underwing flap actuator fairings
     oval(side < 0 ? navRed : navGreen, [side * span, .255, -.47], [.045, .032, .09]);
     if (design !== 'concept') {
@@ -116,6 +122,7 @@ function makeModel(design, shaded) {
       }
     }
     if (lift) {
+      tag = 'boom';
       const x = side * 1.65;
       oval(carbon, [x, .12, -.02], [.073, .076, 1.36]);
       // Boom high-vis accent band
@@ -131,12 +138,14 @@ function makeModel(design, shaded) {
           const tip = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), hiVis);
           tip.scale.set(.055, .016, .066); tip.position.set(flip * .75, 0, flip * .042); rotor.add(tip);
         }
+        rotor.userData.part = tag;
         model.add(rotor);
         motor.rotation.y = .2;
       }
     }
     if (design !== 'concept') {
       // Main landing gear struts + wheels + wheel hubs
+      tag = 'gear';
       bar([side * .18, -.18, -.42], [side * .46, -.64, -.48], .028, darkMetal);
       bar([side * .22, -.18, -.22], [side * .46, -.64, -.48], .020, trim);
       const wheel = mesh(new THREE.CylinderGeometry(.14, .14, .065, 20), carbon, side * .48, -.67, -.48);
@@ -148,29 +157,35 @@ function makeModel(design, shaded) {
   // General exterior avionics & air-data hardware (no internal/proprietary parts)
   if (design !== 'concept') {
     // Nose pitot air-data probe
+    tag = 'probe';
     bar([0, -.02, bodyWidth * 2.32], [0, -.02, bodyWidth * 2.32 + .52], .014, trim);
     bar([0, -.02, bodyWidth * 2.32 + .52], [0, -.02, bodyWidth * 2.32 + .64], .008, darkMetal);
     // Nose landing gear strut + fork + wheel
+    tag = 'gear';
     bar([0, -.18, 1.32], [0, -.64, 1.42], .026, darkMetal);
     const noseWheel = mesh(new THREE.CylinderGeometry(.115, .115, .055, 20), carbon, 0, -.67, 1.42);
     noseWheel.rotation.z = Math.PI / 2;
     const noseHub = mesh(new THREE.CylinderGeometry(.06, .06, .06, 16), trim, 0, -.67, 1.42);
     noseHub.rotation.z = Math.PI / 2;
     // EO/IR stabilized gimbal turret under forward fuselage
+    tag = 'payload';
     mesh(new THREE.CylinderGeometry(.14, .16, .11, 20), trim, 0, -.29, .95);
     oval(pearl, [0, -.41, .95], [.165, .155, .165]);
     oval(glass, [0, -.42, 1.06], [.08, .075, .06]);
     // Dorsal SATCOM dome + blade datalink antenna
+    tag = 'top';
     mesh(new THREE.CylinderGeometry(.15, .17, .06, 22), pearl, 0, bodyWidth * .88, .68);
     oval(pearl, [0, bodyWidth * .92, .68], [.15, .065, .15]);
     bar([0, bodyWidth * .82, -.25], [0, bodyWidth * .82 + .22, -.34], .014, trim);
     // Dorsal cooling intake scoop
     oval(darkMetal, [0, bodyWidth * .72, -1.18], [.14, .09, .36]);
   }
+  tag = 'top';
   oval(trim, [0, bodyWidth * .84, .48], [bodyWidth * .62, .036, .54]);
   oval(pearl, [0, bodyWidth * .87, .47], [bodyWidth * .56, .03, .49]);
   if (lift || design === 'survey') {
     // Aft pusher engine shroud + spinner + propeller
+    tag = 'pusher';
     mesh(new THREE.CylinderGeometry(.13, .17, .22, 20), darkMetal, 0, .02, -2.48).rotation.x = Math.PI / 2;
     oval(carbon, [0, .02, -2.62], [.095, .095, .14]);
     const propGroup = new THREE.Group(); propGroup.position.set(0, .02, -2.65);
@@ -178,8 +193,10 @@ function makeModel(design, shaded) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), carbon);
       p.scale.set(.055, .46, .024); p.rotation.z = a + .35; propGroup.add(p);
     }
+    propGroup.userData.part = tag;
     model.add(propGroup);
   }
+  tag = 'fuselage';
   if (marine) oval(accent, [0, .32, 1.18], [.165, .035, .29]);
   if (cargo) oval(trim, [0, -.32, .37], [.35, .23, .82]);
   let anchors = [[bodyWidth * .72, .18, 1.15], [span * .70, .23, -.22], [1.65, .35, 1.16], [.77, .68, -2.4]];
@@ -766,5 +783,204 @@ export function mountSideSpotlight(stage) {
     scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
     mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
     environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+  };
+}
+
+// Exploded RJS-H1: scroll progress drives the separation, the page decides which assembly is named.
+// Internal hardware is drawn as simple illustrative volumes; the exterior comes from makeModel.
+const EXPLODE = {
+  top:      { wide: [0, 1.75, 0],    narrow: [0, 3.2, -.2],    delay: 0 },
+  tank:     { wide: [0, 1.05, .05],  narrow: [0, 2.15, .35],  delay: .06 },
+  cell:     { wide: [0, 1.0, -.45],  narrow: [0, 2.0, -1.0],   delay: .1 },
+  battery:  { wide: [0, .95, .7],    narrow: [0, 1.9, 1.25],    delay: .14 },
+  wing:     { wide: [.85, .3, -.05], narrow: [.32, .45, 0],   delay: .18 },
+  tail:     { wide: [.4, .35, -1.05], narrow: [.15, .45, -1.5], delay: .22 },
+  boom:     { wide: [.55, -.8, 0],   narrow: [.18, -.95, 0],  delay: .22 },
+  pusher:   { wide: [0, 0, -1.55],   narrow: [0, -.35, -3.1], delay: .26 },
+  payload:  { wide: [0, -1.35, .55], narrow: [0, -1.4, 1.3],  delay: .3 },
+  gear:     { wide: [.15, -.85, 0],  narrow: [.06, -1.0, 0],  delay: .34 },
+  probe:    { wide: [0, 0, .75],     narrow: [0, 0, 1.1],      delay: .34 },
+  fuselage: { wide: [0, 0, 0],       narrow: [0, 0, 0],       delay: 0 }
+};
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+function addInternals(model) {
+  const std = (color, metalness, roughness = .38) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const shell = std(0xd9ddd4, .35, .32), band = std(0xfa681c, .2, .45), dark = std(0x30363a, .7), plate = std(0x5f6965, .55), cell = std(0x22272a, .5);
+  const add = (geometry, material, tag, x, y, z, rotX = 0) => {
+    const part = new THREE.Mesh(geometry, material);
+    part.position.set(x, y, z); part.rotation.x = rotX; part.userData.part = tag; model.add(part); return part;
+  };
+  // Hydrogen cylinder: domed composite vessel with banding and a valve on the forward dome
+  add(new THREE.CapsuleGeometry(.165, .78, 10, 28), shell, 'tank', 0, .02, .3, Math.PI / 2);
+  for (const z of [.02, .58]) add(new THREE.CylinderGeometry(.171, .171, .035, 28), band, 'tank', 0, .02, z, Math.PI / 2);
+  add(new THREE.CylinderGeometry(.045, .045, .09, 16), dark, 'tank', 0, .02, .9, Math.PI / 2);
+  add(new THREE.CylinderGeometry(.03, .03, .05, 12), band, 'tank', 0, .02, .965, Math.PI / 2);
+  // PEM fuel cell: a stack of bipolar plates between two end plates
+  for (let i = 0; i < 11; i++) add(new THREE.BoxGeometry(.34, .25, .02), i % 2 ? plate : cell, 'cell', 0, .0, -.93 + i * .033);
+  for (const z of [-.97, -.57]) add(new THREE.BoxGeometry(.38, .29, .035), dark, 'cell', 0, 0, z);
+  for (const x of [-.15, .15]) for (const y of [-.11, .11]) add(new THREE.CylinderGeometry(.012, .012, .44, 8), band, 'cell', x, y, -.77, Math.PI / 2);
+  // Li-ion buffer battery: flat pack forward of the tank
+  add(new THREE.BoxGeometry(.32, .09, .3), cell, 'battery', 0, -.12, 1.12);
+  add(new THREE.BoxGeometry(.24, .006, .05), band, 'battery', 0, -.072, 1.12);
+  for (const x of [-.09, .09]) add(new THREE.CylinderGeometry(.018, .018, .03, 10), plate, 'battery', x, -.06, 1.24);
+}
+
+export function mountExploded(stage, items) {
+  let renderer, environment, frame = 0;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(26, 1, .1, 200);
+  const mark = stage.querySelector('.xv-mark');
+  const done = () => stage.querySelector('.viewer-loading')?.remove();
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+    const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
+    environment = gen.fromScene(room, .035); scene.environment = environment.texture; room.dispose(); gen.dispose();
+  } catch {
+    renderer?.dispose(); renderer?.forceContextLoss(); done();
+    const preview = previewSurface(stage, 'vtol', 'xv-gl');
+    return { set() {}, destroy: () => preview.remove() };
+  }
+  const canvas = renderer.domElement;
+  canvas.className = 'xv-gl';
+  stage.prepend(canvas); done();
+  scene.add(new THREE.HemisphereLight(0xfffdf5, 0x3a3e28, 1.2));
+  const key = new THREE.DirectionalLight(0xfff2d6, 2.1); key.position.set(-3, 8, 6); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xd2e4ff, 1.4); rim.position.set(5, 3, -6); scene.add(rim);
+
+  const { model } = makeModel('vtol', true);
+  addInternals(model);
+  const rig = new THREE.Group();
+  rig.add(model); scene.add(rig);
+
+  // One group per assembly and side, each with its own materials so it can fade and glow alone.
+  const groups = new Map(), box = new THREE.Box3(), center = new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  for (const child of [...model.children]) {
+    const tag = child.userData.part || 'fuselage';
+    box.setFromObject(child).getCenter(center);
+    const side = center.x > .2 ? 1 : center.x < -.2 ? -1 : 0;
+    const id = tag + side;
+    if (!groups.has(id)) {
+      const group = new THREE.Group();
+      group.userData = { tag, side, mats: new Map(), fade: 1, glow: 0, rest: new THREE.Vector3() };
+      groups.set(id, group); model.add(group);
+    }
+    const group = groups.get(id);
+    group.add(child);
+    child.traverse(o => {
+      if (!o.isMesh) return;
+      const { mats } = group.userData;
+      if (!mats.has(o.material)) {
+        const copy = o.material.clone();
+        copy.emissive = new THREE.Color(0xfa681c); copy.emissiveIntensity = 0;
+        mats.set(o.material, copy);
+      }
+      o.material = mats.get(o.material);
+    });
+  }
+  groups.forEach(g => box.setFromObject(g).getCenter(g.userData.rest));
+
+  let narrow = false, progress = 0, active = -1, sized = false;
+  const size = { w: 1, h: 1 };
+  // phones look from higher up, so the fore-and-aft separation runs down the tall stage
+  const yawAt = p => narrow ? -.5 + p * .62 : -.62 + p * .9;
+  function place(p) {
+    groups.forEach(g => {
+      const { tag, side } = g.userData, spec = EXPLODE[tag] || EXPLODE.fuselage;
+      const vector = narrow ? spec.narrow : spec.wide;
+      const e = ease(Math.max(0, Math.min(1, (Math.min(1, p / .26) - spec.delay) / (1 - .34))));
+      g.position.set(vector[0] * (side || 0) * e, vector[1] * e, vector[2] * e);
+    });
+    rig.rotation.set(narrow ? .78 : .34, yawAt(p), 0);
+    rig.updateMatrixWorld(true);
+  }
+  // Frame the fully exploded aircraft across the whole yaw sweep, so nothing leaves the stage while scrolling.
+  function fit() {
+    const { width, height } = stage.getBoundingClientRect();
+    if (!width || !height) return false;
+    renderer.setSize(width, height, false);
+    size.w = width; size.h = height;
+    narrow = width / height < (window.innerWidth < 900 ? 1.3 : .8);
+    camera.aspect = width / height; camera.zoom = 1;
+    camera.position.set(0, 0, 30); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    const all = new THREE.Box3(), sample = new THREE.Vector3();
+    let ex = .01, ey = .01;
+    for (const p of [.3, .65, 1]) {
+      place(p); all.expandByObject(rig);
+    }
+    all.getCenter(center);
+    camera.lookAt(center); camera.updateMatrixWorld();
+    for (const p of [.3, .65, 1]) {
+      place(p);
+      rig.traverse(o => {
+        const v = o.geometry?.attributes.position;
+        if (!o.isMesh || !v) return;
+        for (let i = 0; i < v.count; i += 4) {
+          sample.fromBufferAttribute(v, i).applyMatrix4(o.matrixWorld).project(camera);
+          ex = Math.max(ex, Math.abs(sample.x)); ey = Math.max(ey, Math.abs(sample.y));
+        }
+      });
+    }
+    camera.zoom = Math.min(.94 / ex, (narrow ? .9 : .86) / ey);
+    camera.updateProjectionMatrix();
+    return true;
+  }
+  const point = new THREE.Vector3();
+  function pin() {
+    if (!mark) return;
+    if (active < 0) { mark.classList.remove('on'); return; }
+    const tags = items[active];
+    let best = null;
+    groups.forEach(g => {
+      if (!tags.includes(g.userData.tag)) return;
+      point.copy(g.userData.rest).add(g.position).applyMatrix4(model.matrixWorld).project(camera);
+      if (!best || point.z < best.z) best = point.clone();
+    });
+    if (!best) return;
+    mark.style.transform = 'translate(' + ((best.x + 1) * size.w / 2).toFixed(1) + 'px,' + ((1 - best.y) * size.h / 2).toFixed(1) + 'px)';
+    mark.classList.add('on');
+  }
+  function draw() {
+    frame = 0;
+    if (!sized) sized = fit();
+    place(progress);
+    const still = reducedMotion.matches;
+    let moving = false;
+    groups.forEach(g => {
+      const d = g.userData, lit = active >= 0 && items[active].includes(d.tag);
+      const fade = active < 0 || lit ? 1 : .2, glow = lit ? .32 : 0;
+      d.fade = still ? fade : d.fade + (fade - d.fade) * .2;
+      d.glow = still ? glow : d.glow + (glow - d.glow) * .2;
+      if (Math.abs(d.fade - fade) < .004) d.fade = fade; else moving = true;
+      if (Math.abs(d.glow - glow) < .004) d.glow = glow; else moving = true;
+      d.mats.forEach(m => {
+        const see = d.fade < .999;
+        if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; }
+        m.opacity = d.fade; m.depthWrite = !see; m.emissiveIntensity = d.glow;
+      });
+    });
+    renderer.render(scene, camera);
+    pin();
+    if (moving) frame = requestAnimationFrame(draw);
+  }
+  const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
+  const observer = new ResizeObserver(() => { sized = false; request(); });
+  observer.observe(stage);
+  request();
+
+  return {
+    set(p, index) { progress = p; active = index; request(); },
+    destroy() {
+      cancelAnimationFrame(frame); observer.disconnect(); canvas.remove();
+      const geos = new Set(), mats = new Set();
+      scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
+      groups.forEach(g => g.userData.mats.forEach((copy, original) => { mats.add(copy); mats.add(original); }));
+      mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
+      environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+    }
   };
 }

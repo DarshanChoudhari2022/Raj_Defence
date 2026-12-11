@@ -98,6 +98,97 @@ function whySection() {
  +'</ul></div>'
  +'<div class="why-safety"><div class="why-wrap">'+icon('shield-check')+'<div><h3>Hydrogen safety</h3><p>Every fuel system is leak-tested before it leaves the factory. Our ground-handling procedures come from the gas-plant safety practice of our parent company.</p></div><a href="#/company">Our gas-engineering story'+icon('arrow-right')+'</a></div></div></section>';
 }
+// Exploded RJS-H1. Names and roles follow the RJS-H1 facts in platforms.js; `tags` are model assemblies in viewer.js.
+const explodedParts=[
+ {key:'tank',tags:['tank'],title:'Hydrogen cylinder',text:'Stores the compressed hydrogen. A full cylinder is swapped in minutes between flights.'},
+ {key:'cell',tags:['cell'],title:'PEM fuel cell',text:'Combines hydrogen with oxygen from the air to make electricity. It gives off only water vapour and a little heat.'},
+ {key:'battery',tags:['battery'],title:'Li-ion buffer battery',text:'Supplies the burst of power for vertical take-off and landing, then recharges from the fuel cell in flight.'},
+ {key:'rotors',tags:['boom'],title:'Lift rotors on two booms',text:'Four electric lift rotors raise the aircraft straight up, so it needs no runway.'},
+ {key:'wing',tags:['wing','tail'],title:'Wing and V-tail',text:'A long, high-aspect-ratio wing carries the aircraft in cruise. The V-tail steers it.'},
+ {key:'pusher',tags:['pusher'],title:'Rear pusher propeller',text:'Drives the aircraft forward once it is flying on the wing.'},
+ {key:'payload',tags:['payload'],title:'EO/IR sensor turret',text:'A stabilised day and night camera under the nose. The aircraft carries up to 5 kg of payload.'}
+];
+function explodedSection(){
+ const parts=explodedParts.map((p,i)=>'<li data-part="'+p.key+'"><button type="button" data-index="'+i+'"><strong>'+p.title+'</strong><span>'+p.text+'</span></button></li>').join('');
+ return '<section class="xv" id="inside-rjs-h1" aria-labelledby="xv-title">'
+ +'<div class="xv-intro"><h2 id="xv-title">Inside the RJS-H1</h2><p>Our hydrogen UAVs share one power system. Scroll to take the RJS-H1 apart and see where each part sits.</p></div>'
+ +'<div class="xv-track"><div class="xv-pin">'
+ +'<div class="xv-stage" id="xv-stage"><p class="viewer-loading" role="status">Loading 3D view…</p><span class="xv-mark" aria-hidden="true"></span><p class="xv-note">Illustrative concept, not production geometry</p></div>'
+ +'<div class="xv-panel"><p class="xv-hint" aria-hidden="true">Keep scrolling to separate the parts</p><ol class="xv-parts" aria-label="Main assemblies of the RJS-H1">'+parts+'</ol><div class="xv-progress" aria-hidden="true"><i></i></div></div>'
+ +'</div></div></section>';
+}
+let explodedCleanup;
+// Scrolling separates the aircraft, then names each assembly in turn. Without room to pin, or with reduced motion, it shows fully exploded with every part listed.
+function mountExploded(){
+ explodedCleanup?.();explodedCleanup=null;
+ const root=main.querySelector('.xv');
+ if(!root)return;
+ const track=root.querySelector('.xv-track'),pin=root.querySelector('.xv-pin'),panel=root.querySelector('.xv-panel'),intro=root.querySelector('.xv-intro');
+ const stage=root.querySelector('.xv-stage'),bar=root.querySelector('.xv-progress i'),buttons=[...root.querySelectorAll('.xv-parts button')];
+ const count=explodedParts.length,split=.26;
+ let ctrl=null,target=0,shown=-1,frame=0,picked=-1;
+ const indexAt=p=>p<split?-1:Math.min(count-1,Math.floor((p-split)/(1-split-.02)*count));
+ function paint(p){
+  const pinned=root.classList.contains('pinned');
+  const index=pinned?indexAt(p):picked;
+  root.dataset.part=index<0?'':explodedParts[index].key;
+  buttons.forEach((b,i)=>{b.toggleAttribute('aria-current',i===index);b.parentNode.classList.toggle('on',i===index);});
+  bar.style.transform='scaleX('+(pinned?p:1)+')';
+  ctrl?.set(pinned?p:1,index);
+ }
+ function glide(){
+  shown+=(target-shown)*.14;
+  if(Math.abs(target-shown)<.0008)shown=target;
+  paint(shown);
+  frame=shown===target?0:requestAnimationFrame(glide);
+ }
+ function measure(){
+  const top=header.offsetHeight,distance=track.offsetHeight-pin.offsetHeight;
+  return Math.max(0,Math.min(1,(top-track.getBoundingClientRect().top)/Math.max(1,distance)));
+ }
+ function onScroll(){
+  if(!root.classList.contains('pinned'))return;
+  target=measure();
+  if(shown<0){shown=target;paint(shown);}
+  else if(!frame)frame=requestAnimationFrame(glide);
+ }
+ function layout(){
+  cancelAnimationFrame(frame);frame=0;shown=-1;
+  // switching layouts should not animate every caption at once
+  root.classList.add('xv-still');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('xv-still')));
+  root.style.setProperty('--xv-top',header.offsetHeight+'px');
+  // pin only when the stage and caption both fit on screen
+  const pinned=!reduceMotion.matches&&innerHeight-header.offsetHeight>=500;
+  root.classList.toggle('pinned',pinned);
+  if(pinned&&innerWidth>=900)panel.prepend(intro);else track.before(intro);
+  if(pinned)onScroll();else paint(1);
+ }
+ function onPick(e){
+  const button=e.target.closest('button[data-index]');
+  if(!button)return;
+  const i=+button.dataset.index;
+  if(root.classList.contains('pinned')){
+   // jump to the middle of this part's stretch of scroll
+   const p=split+(i+.5)/count*(1-split-.02);
+   const start=scrollY+track.getBoundingClientRect().top-header.offsetHeight;
+   window.scrollTo({top:start+p*(track.offsetHeight-pin.offsetHeight),behavior:reduceMotion.matches?'auto':'smooth'});
+  } else {picked=picked===i?-1:i;paint(1);}
+ }
+ let width=innerWidth,height=innerHeight;
+ function onResize(){if(innerWidth===width&&Math.abs(innerHeight-height)<120)return;width=innerWidth;height=innerHeight;layout();}
+ root.addEventListener('click',onPick);
+ window.addEventListener('scroll',onScroll,{passive:true});
+ window.addEventListener('resize',onResize);
+ reduceMotion.addEventListener('change',layout);
+ layout();
+ const unload=loadNearbyScene(stage,({mountExploded:mount})=>{
+  ctrl=mount(stage,explodedParts.map(p=>p.tags));
+  paint(root.classList.contains('pinned')?(shown<0?measure():shown):1);
+  return ()=>ctrl.destroy();
+ });
+ explodedCleanup=()=>{cancelAnimationFrame(frame);unload();root.removeEventListener('click',onPick);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);reduceMotion.removeEventListener('change',layout);};
+}
 let flightCleanup;
 // Scrolling flies the aircraft. Without room to pin, or with reduced motion, the story stays static and complete.
 function mountFlight() {
@@ -203,6 +294,7 @@ function home() {
  floating('Why hydrogen','a cleaner, longer-endurance advantage','data-scroll="hydrogen"') +
  '</section>' +
  whySection() +
+ explodedSection() +
  '<section class="home-systems grid-paper" id="systems"><div class="section-heading"><h2>Our systems</h2><p>mission-ready platforms</p></div><div class="home-cards">' + smallCard(systems[0]) + '<div class="orange-card"><div>RJS-H1' + icon('plane') + '</div><nav><a href="#/systems/rjs-h1">Overview</a><button data-panel="rjs-h1">Key features</button><a href="#/systems/rjs-h1/configuration">Explore in 3D</a></nav></div>' + smallCard(systems[1]) + '</div></section>' +
  '<section class="fleet-showcase" id="fleet-showcase" aria-labelledby="showcase-heading">' +
  '<div class="showcase-head"><h2 id="showcase-heading">Hydrogen Unmanned Systems</h2><p>RAJ Defence &amp; Aerospace delivers mission-oriented hydrogen platforms built in India for long-endurance ISR, heavy-lift, and multi-domain readiness.</p></div>' +
@@ -216,7 +308,7 @@ function home() {
  '<h2 id="missions-heading">Capabilities and typical missions<br>for RAJAS RJS-H1<span class="dot">.</span></h2>' +
  '<div class="missions-arena" id="missions-arena"><svg class="mission-map" aria-hidden="true" focusable="false">' + missionLines + '</svg><div class="mission-shadow" aria-hidden="true"></div>' + missionMarks + '<div class="mission-list" role="group" aria-label="Missions">' + missionNodes + '</div></div>' +
  '<div class="mission-detail" id="mission-detail" aria-live="polite"><h3 id="mp-title">' + escapeText(firstMission) + '</h3><ul id="mp-list">' + firstPoints.map(text=>'<li>'+text+'</li>').join('') + '</ul></div>' +
- '<div class="timeline-band" aria-label="Engineering and programme timeline"><div class="timeline-track">' + tlItems + '</div></div>' +
+ '<div class="timeline-band" aria-label="Engineering and programme timeline"><button type="button" class="tl-toggle" data-timeline aria-pressed="false" aria-label="Pause timeline">'+icon('pause')+icon('play')+'</button><div class="timeline-track">' + tlItems + '</div></div>' +
  '</section>' +
  '<section class="spotlight-band" id="heavy-lift-spotlight" aria-labelledby="spotlight-title">' +
  '<div class="spotlight-stats" aria-label="Heavy-lift targets"><div><span>Endurance</span><strong>Up to 5 Hours</strong></div><div><span>Payload</span><strong>100 kg</strong></div><div><span>Power</span><strong>Hydrogen Fuel Cell</strong></div></div>' +
@@ -693,6 +785,7 @@ function render(){
  mountHeroVideo();
  revealOnScroll();
  mountFlight();
+ mountExploded();
 }
 let copyTimer;
 async function copyText(button){
@@ -724,6 +817,7 @@ document.addEventListener('click',event=>{
  else if(node.hasAttribute('data-top')){window.scrollTo({top:0,behavior:reduceMotion.matches?'instant':'smooth'});main.focus({preventScroll:true});}
  else if(node.dataset.film)showFilm(node.dataset.film);
  else if(node.dataset.scroll)document.getElementById(node.dataset.scroll)?.scrollIntoView({behavior:reduceMotion.matches?'instant':'smooth',block:'start'});
+ else if(node.hasAttribute('data-timeline')){const paused=node.closest('.timeline-band').classList.toggle('paused');node.setAttribute('aria-pressed',String(paused));node.setAttribute('aria-label',paused?'Play timeline':'Pause timeline');}
  else if(node.hasAttribute('data-spot'))setSpot(Number(node.dataset.spot),true);
  else if(node.dataset.cycle)setSpot(selected+Number(node.dataset.cycle),true);
  else if(node.matches('a[href^="#/"]')){closeMenu();if(dialog.open)dialog.close();if(node.hash===location.hash)window.scrollTo({top:0,behavior:'instant'});}
