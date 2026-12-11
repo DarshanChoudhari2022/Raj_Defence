@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -20,11 +22,8 @@ function makeModel(design, shaded) {
   const navGreen = finish(0x2fa84f, 0.2);
   const hiVis = finish(0xfa681c, 0.25);
   const accent = finish(design === 'underwater' ? 0xe39826 : design === 'maritime' ? 0x265d72 : 0x516141);
-  // `tag` names the assembly each part belongs to, so the exploded view can move them apart
-  let tag = 'fuselage';
   function mesh(geometry, material, x = 0, y = 0, z = 0) {
     const part = new THREE.Mesh(geometry, material);
-    part.userData.part = tag;
     part.position.set(x, y, z);
     model.add(part);
     return part;
@@ -105,12 +104,9 @@ function makeModel(design, shaded) {
   }
   const span = cargo ? 3.65 : design === 'survey' ? 4.05 : design === 'concept' ? 2.95 : 3.35;
   for (const side of [-1, 1]) {
-    tag = 'wing';
     surface([side * .12, .12, .18], [side * span, .25, -.47], .58, .20, pearl);
     surface([side * (span - .31), .248, -.42], [side * (span - .10), .251, -.45], .183, .17, accent);
-    tag = 'tail';
     surface([side * .065, .04, -1.89], [side * .96, .81, -2.5], .35, .105, pearl);
-    tag = 'wing';
     // Wingtip fairing + navigation light + underwing flap actuator fairings
     oval(side < 0 ? navRed : navGreen, [side * span, .255, -.47], [.045, .032, .09]);
     if (design !== 'concept') {
@@ -122,7 +118,6 @@ function makeModel(design, shaded) {
       }
     }
     if (lift) {
-      tag = 'boom';
       const x = side * 1.65;
       oval(carbon, [x, .12, -.02], [.073, .076, 1.36]);
       // Boom high-vis accent band
@@ -138,14 +133,12 @@ function makeModel(design, shaded) {
           const tip = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), hiVis);
           tip.scale.set(.055, .016, .066); tip.position.set(flip * .75, 0, flip * .042); rotor.add(tip);
         }
-        rotor.userData.part = tag;
         model.add(rotor);
         motor.rotation.y = .2;
       }
     }
     if (design !== 'concept') {
       // Main landing gear struts + wheels + wheel hubs
-      tag = 'gear';
       bar([side * .18, -.18, -.42], [side * .46, -.64, -.48], .028, darkMetal);
       bar([side * .22, -.18, -.22], [side * .46, -.64, -.48], .020, trim);
       const wheel = mesh(new THREE.CylinderGeometry(.14, .14, .065, 20), carbon, side * .48, -.67, -.48);
@@ -157,35 +150,29 @@ function makeModel(design, shaded) {
   // General exterior avionics & air-data hardware (no internal/proprietary parts)
   if (design !== 'concept') {
     // Nose pitot air-data probe
-    tag = 'probe';
     bar([0, -.02, bodyWidth * 2.32], [0, -.02, bodyWidth * 2.32 + .52], .014, trim);
     bar([0, -.02, bodyWidth * 2.32 + .52], [0, -.02, bodyWidth * 2.32 + .64], .008, darkMetal);
     // Nose landing gear strut + fork + wheel
-    tag = 'gear';
     bar([0, -.18, 1.32], [0, -.64, 1.42], .026, darkMetal);
     const noseWheel = mesh(new THREE.CylinderGeometry(.115, .115, .055, 20), carbon, 0, -.67, 1.42);
     noseWheel.rotation.z = Math.PI / 2;
     const noseHub = mesh(new THREE.CylinderGeometry(.06, .06, .06, 16), trim, 0, -.67, 1.42);
     noseHub.rotation.z = Math.PI / 2;
     // EO/IR stabilized gimbal turret under forward fuselage
-    tag = 'payload';
     mesh(new THREE.CylinderGeometry(.14, .16, .11, 20), trim, 0, -.29, .95);
     oval(pearl, [0, -.41, .95], [.165, .155, .165]);
     oval(glass, [0, -.42, 1.06], [.08, .075, .06]);
     // Dorsal SATCOM dome + blade datalink antenna
-    tag = 'top';
     mesh(new THREE.CylinderGeometry(.15, .17, .06, 22), pearl, 0, bodyWidth * .88, .68);
     oval(pearl, [0, bodyWidth * .92, .68], [.15, .065, .15]);
     bar([0, bodyWidth * .82, -.25], [0, bodyWidth * .82 + .22, -.34], .014, trim);
     // Dorsal cooling intake scoop
     oval(darkMetal, [0, bodyWidth * .72, -1.18], [.14, .09, .36]);
   }
-  tag = 'top';
   oval(trim, [0, bodyWidth * .84, .48], [bodyWidth * .62, .036, .54]);
   oval(pearl, [0, bodyWidth * .87, .47], [bodyWidth * .56, .03, .49]);
   if (lift || design === 'survey') {
     // Aft pusher engine shroud + spinner + propeller
-    tag = 'pusher';
     mesh(new THREE.CylinderGeometry(.13, .17, .22, 20), darkMetal, 0, .02, -2.48).rotation.x = Math.PI / 2;
     oval(carbon, [0, .02, -2.62], [.095, .095, .14]);
     const propGroup = new THREE.Group(); propGroup.position.set(0, .02, -2.65);
@@ -193,10 +180,8 @@ function makeModel(design, shaded) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), carbon);
       p.scale.set(.055, .46, .024); p.rotation.z = a + .35; propGroup.add(p);
     }
-    propGroup.userData.part = tag;
     model.add(propGroup);
   }
-  tag = 'fuselage';
   if (marine) oval(accent, [0, .32, 1.18], [.165, .035, .29]);
   if (cargo) oval(trim, [0, -.32, .37], [.35, .23, .82]);
   let anchors = [[bodyWidth * .72, .18, 1.15], [span * .70, .23, -.22], [1.65, .35, 1.16], [.77, .68, -2.4]];
@@ -786,201 +771,486 @@ export function mountSideSpotlight(stage) {
   };
 }
 
-// Exploded RJS-H1: scroll progress drives the separation, the page decides which assembly is named.
-// Internal hardware is drawn as simple illustrative volumes; the exterior comes from makeModel.
-const EXPLODE = {
-  top:      { wide: [0, 1.75, 0],    narrow: [0, 3.2, -.2],    delay: 0 },
-  tank:     { wide: [0, 1.05, .05],  narrow: [0, 2.15, .35],  delay: .06 },
-  cell:     { wide: [0, 1.0, -.45],  narrow: [0, 2.0, -1.0],   delay: .1 },
-  battery:  { wide: [0, .95, .7],    narrow: [0, 1.9, 1.25],    delay: .14 },
-  wing:     { wide: [.85, .3, -.05], narrow: [.32, .45, 0],   delay: .18 },
-  tail:     { wide: [.4, .35, -1.05], narrow: [.15, .45, -1.5], delay: .22 },
-  boom:     { wide: [.55, -.8, 0],   narrow: [.18, -.95, 0],  delay: .22 },
-  pusher:   { wide: [0, 0, -1.55],   narrow: [0, -.35, -3.1], delay: .26 },
-  payload:  { wide: [0, -1.35, .55], narrow: [0, -1.4, 1.3],  delay: .3 },
-  gear:     { wide: [.15, -.85, 0],  narrow: [.06, -1.0, 0],  delay: .34 },
-  probe:    { wide: [0, 0, .75],     narrow: [0, 0, 1.1],      delay: .34 },
-  fuselage: { wide: [0, 0, 0],       narrow: [0, 0, 0],       delay: 0 }
-};
-const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-function addInternals(model) {
-  const std = (color, metalness, roughness = .38) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
-  const shell = std(0xd9ddd4, .35, .32), band = std(0xfa681c, .2, .45), dark = std(0x30363a, .7), plate = std(0x5f6965, .55), cell = std(0x22272a, .5);
-  const add = (geometry, material, tag, x, y, z, rotX = 0) => {
-    const part = new THREE.Mesh(geometry, material);
-    part.position.set(x, y, z); part.rotation.x = rotX; part.userData.part = tag; model.add(part); return part;
-  };
-  // Hydrogen cylinder: domed composite vessel with banding and a valve on the forward dome
-  add(new THREE.CapsuleGeometry(.165, .78, 10, 28), shell, 'tank', 0, .02, .3, Math.PI / 2);
-  for (const z of [.02, .58]) add(new THREE.CylinderGeometry(.171, .171, .035, 28), band, 'tank', 0, .02, z, Math.PI / 2);
-  add(new THREE.CylinderGeometry(.045, .045, .09, 16), dark, 'tank', 0, .02, .9, Math.PI / 2);
-  add(new THREE.CylinderGeometry(.03, .03, .05, 12), band, 'tank', 0, .02, .965, Math.PI / 2);
-  // PEM fuel cell: a stack of bipolar plates between two end plates
-  for (let i = 0; i < 11; i++) add(new THREE.BoxGeometry(.34, .25, .02), i % 2 ? plate : cell, 'cell', 0, .0, -.93 + i * .033);
-  for (const z of [-.97, -.57]) add(new THREE.BoxGeometry(.38, .29, .035), dark, 'cell', 0, 0, z);
-  for (const x of [-.15, .15]) for (const y of [-.11, .11]) add(new THREE.CylinderGeometry(.012, .012, .44, 8), band, 'cell', x, y, -.77, Math.PI / 2);
-  // Li-ion buffer battery: flat pack forward of the tank
-  add(new THREE.BoxGeometry(.32, .09, .3), cell, 'battery', 0, -.12, 1.12);
-  add(new THREE.BoxGeometry(.24, .006, .05), band, 'battery', 0, -.072, 1.12);
-  for (const x of [-.09, .09]) add(new THREE.CylinderGeometry(.018, .018, .03, 10), plate, 'battery', x, -.06, 1.24);
+// Exploded RJS-H1. Geometry, explode offsets, time windows, camera path, lighting and labels follow the
+// RJS-H1 exploded-view reference; the page passes the pin progress (0..1) in place of the reference's page progress.
+const XV_MODEL = 'assets/models/rjs-h1.glb';
+const xvClamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const xvSm = (a, b, x) => { const t = xvClamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const xvEase = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const xvLerp = (a, b, t) => a + (b - a) * t;
+// [progress, azimuth°, elevation°, distance, target y]
+const XV_CAM = [[0, -38, 14, 5.0, .04], [.12, -55, 20, 5.4, .06], [.30, -95, 30, 6.1, .06], [.46, -135, 34, 6.9, .02], [.64, -40, 40, 8.3, -.1], [.74, -25, 36, 8.1, -.1], [.86, 30, 18, 5.7, .04], [1, -28, 9, 4.8, .04]];
+function xvCam(p) {
+  let i = 0; while (i < XV_CAM.length - 2 && p > XV_CAM[i + 1][0]) i++;
+  const a = XV_CAM[i], b = XV_CAM[i + 1], t = xvEase(xvClamp((p - a[0]) / (b[0] - a[0]), 0, 1));
+  return a.map((v, k) => xvLerp(v, b[k], t));
+}
+// explodes over 0.10–0.62, holds to 0.74, re-assembles by 0.95
+const xvExplode = p => p < .66 ? xvSm(.10, .62, p) : 1 - xvSm(.74, .95, p);
+const XV_HI = [[], ['prop', 'pprop', 'shell', 'hatch'], ['skin', 'aileron', 'wing', 'tail', 'gear', 'boom', 'motor', 'pmotor', 'gimbal', 'payload'], ['h2', 'power', 'rail', 'battery'], [], [], []];
+const XV_CATS = ['shell', 'door', 'hatch', 'pprop', 'prop', 'gear', 'tail', 'payload', 'tether', 'gimbal', 'pmotor', 'tailcore', 'skin', 'aileron', 'motor', 'boom', 'wing', 'spar', 'former', 'inner', 'battery', 'h2', 'power', 'rail'];
+const XV_NAMES = { shell: 'Fuselage shell', door: 'Refuelling hatch', gimbal: 'EO/IR gimbal camera', payload: 'Payload winch', prop: 'Lift propeller', motor: 'Lift motor', pprop: 'Pusher propeller', skin: 'Wing skin', tail: 'V-tail', gear: 'Landing gear', h2: 'Hydrogen tank', power: 'Hydrogen fuel cell', battery: 'Lift battery', aileron: 'Aileron' };
+const XV_MAJOR = ['shell', 'h2', 'power', 'battery', 'prop', 'pprop', 'gimbal', 'payload'];
+function xvPartOff(p, E, out) {
+  const raw = xvClamp((E - p.t[0]) / (p.t[1] - p.t[0]), 0, 1), e = xvEase(raw);
+  return out.set(p.off[0] * e, p.off[1] * e + Math.sin(raw * Math.PI) * .05, p.off[2] * e);
 }
 
-export function mountExploded(stage, items) {
-  let renderer, environment, frame = 0;
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(26, 1, .1, 200);
-  const mark = stage.querySelector('.xv-mark');
-  const done = () => stage.querySelector('.viewer-loading')?.remove();
+const XV_OFFSET = /* glsl */`
+in vec3 aOff; in vec3 aTC;
+uniform float uE;
+vec3 xvOffset(){ float raw=clamp((uE-aTC.x)/(aTC.y-aTC.x),0.,1.);
+  float e=raw<.5?4.*raw*raw*raw:1.-pow(-2.*raw+2.,3.)/2.;
+  return vec3(aOff.x*e,aOff.y*e+sin(raw*3.14159265)*.05,aOff.z*e); }`;
+const XV_SHADOW = /* glsl */`
+uniform highp sampler2DShadow uSh; uniform float uShT;
+float shadow(vec4 s,float bias){ vec3 p=s.xyz/s.w*.5+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;
+  float r=0.;
+  for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++) r+=texture(uSh,vec3(p.xy+vec2(i,j)*uShT*1.25,p.z-bias));
+  return r/25.;}`;
+const XV_PART_VS = /* glsl */`${XV_OFFSET}
+uniform mat4 uLVP;
+out vec3 vW; out vec3 vN; out vec4 vS; out vec3 vL; flat out int vCat;
+void main(){ vec4 m=modelMatrix*vec4(position,1.); vL=m.xyz;
+  vec3 w=m.xyz+xvOffset(); vW=w; vN=normalize(mat3(modelMatrix)*normal); vS=uLVP*vec4(w,1.); vCat=int(aTC.z+.5);
+  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
+const XV_PART_FS = /* glsl */`
+in vec3 vW; in vec3 vN; in vec4 vS; in vec3 vL; flat in int vCat;
+uniform vec3 uCol; uniform vec4 uM; uniform float uEm,uT; uniform float uHiA[24]; uniform sampler2D uLogo;
+${XV_SHADOW}
+const vec3 L1=normalize(vec3(-.45,.85,.35));
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec3 env(vec3 R){
+  vec3 c=mix(vec3(.025,.028,.034),vec3(.32,.36,.42),smoothstep(-.15,.6,R.y));
+  c+=vec3(2.4)*smoothstep(.86,.93,R.y)*smoothstep(.55,.35,abs(R.x));
+  c+=vec3(1.3,1.38,1.5)*smoothstep(.93,.975,abs(R.z))*smoothstep(-.05,.15,R.y)*smoothstep(.55,.35,R.y);
+  c+=vec3(.5,.75,1.3)*smoothstep(.95,.99,-R.x)*smoothstep(-.1,.2,R.y)*.8;
+  c+=vec3(.06,.07,.08)*smoothstep(.02,-.06,R.y);
+  return c;}
+void main(){
+  vec3 uEye=cameraPosition;
+  vec3 V=normalize(uEye-vW);
+  vec3 nf=normalize(cross(dFdx(vW),dFdy(vW)));
+  vec3 ns=normalize(vN); if(dot(ns,nf)<0.) ns=-ns;
+  vec3 n=dot(ns,nf)>.8?ns:nf; if(dot(n,V)<0.) n=-n;
+  float r=uM.x,m=uM.y,coat=uM.z;
+  vec3 base=uCol;
+  if(uM.w>.5){
+    vec3 a=abs(nf); vec2 uv=a.x>a.y&&a.x>a.z?vW.yz:(a.y>a.z?vW.xz:vW.xy); uv*=220.;
+    float tw=step(.5,fract((floor(uv.x)+floor(uv.y))*.5));
+    vec2 f=fract(uv); float bump=tw>.5?sin(f.x*3.1416):sin(f.y*3.1416);
+    base*=.75+.55*bump; r=mix(r,.22,bump*.5);
+  }
+  int uDec=vCat<=1?1:(vCat==12?2:0);
+  if(uDec>0){
+    vec3 lp=vL; vec2 uv=vec2(-1.); float face=0.;
+    if(uDec==1){ face=step(.35,abs(nf.z))*step(0.,(uEye.z-vW.z)*lp.z); float sd=sign(lp.z); uv=vec2(.5+sd*(lp.x-.25)/.50,.5-(lp.y-.012)/.141); }
+    else { face=step(.45,nf.y)*step(0.,uEye.y-vW.y); float cz=sign(lp.z)*1.13; uv=vec2(.5-(cz-lp.z)/.52,.5-(lp.x+.31)/.147); }
+    if(face>0.&&uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
+      vec3 lg=texture(uLogo,uv).rgb; float a=clamp((1.-min(min(lg.r,lg.g),lg.b))*1.15,0.,1.);
+      base=mix(base,pow(lg,vec3(2.2)),a); r=mix(r,.45,a*.5);
+    }
+  }
+  float sh=shadow(vS,.0009+.0025*(1.-max(dot(n,L1),0.)));
+  float NV=max(dot(n,V),1e-3);
+  vec3 F0=mix(vec3(.04),base,m);
+  vec3 kd=base*(1.-m);
+  float hemi=n.y*.5+.5;
+  vec3 amb=mix(vec3(.05,.045,.045),vec3(.30,.34,.40),hemi)*(.55+.45*sh);
+  float NL=max(dot(n,L1),0.);
+  vec3 H=normalize(L1+V); float a2=max(r*r,.002); a2*=a2;
+  float NH=max(dot(n,H),0.); float D=a2/(3.1416*pow(NH*NH*(a2-1.)+1.,2.));
+  vec3 F=F0+(1.-F0)*pow(1.-max(dot(H,V),0.),5.);
+  float k=(r+1.)*(r+1.)/8.; float G=NL/(NL*(1.-k)+k)*NV/(NV*(1.-k)+k);
+  vec3 spec=D*F*G/max(4.*NL*NV,1e-3);
+  vec3 key=vec3(1.,.97,.93)*3.0*sh;
+  vec3 L2=normalize(vec3(.7,.25,-.65)); vec3 fill=vec3(.45,.58,.85)*.5*max(dot(n,L2),0.);
+  vec3 c=kd*(amb+key*NL+fill)+spec*key*NL;
+  vec3 R=reflect(-V,n);
+  vec3 Fe=F0+(max(vec3(1.-r),F0)-F0)*pow(1.-NV,5.);
+  vec3 e=env(R); float blur=r*r; e=mix(e,mix(vec3(.08),vec3(.28,.31,.36),hemi),blur);
+  c+=e*Fe*(m>.5?1.:.55)*(.5+.5*sh);
+  if(coat>0.){ float fc=.04+.96*pow(1.-NV,5.); vec3 Hc=normalize(L1+V);
+    c+=coat*(env(R)*fc*.9+pow(max(dot(n,Hc),0.),900.)*vec3(6.)*sh); }
+  c+=vec3(1.,.3,.05)*uEm*(.9+.1*sin(uT*2.));
+  c+=vec3(1.,.36,.08)*pow(1.-NV,4.)*(.04+uHiA[vCat]*1.1);
+  gl_FragColor=vec4(pow(aces(c*.95),vec3(1./2.2)),1.);
+}`;
+const XV_DEPTH_VS = /* glsl */`${XV_OFFSET}
+void main(){ vec4 m=modelMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*vec4(m.xyz+xvOffset(),1.); }`;
+const XV_FLOOR_VS = /* glsl */`
+uniform mat4 uLVP; uniform float uFy; out vec2 vP; out vec4 vS;
+void main(){ vP=position.xy*34.; vec4 w=vec4(vP.x,uFy,vP.y,1.); vS=uLVP*w; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const XV_FLOOR_FS = /* glsl */`
+in vec2 vP; in vec4 vS; uniform float uE,uFs;
+${XV_SHADOW}
+void main(){
+  float d=length(vP);
+  vec2 g=abs(fract(vP*2.)-.5)/fwidth(vP*2.); float l1=1.-min(min(g.x,g.y),1.);
+  vec2 g2=abs(fract(vP*.5)-.5)/fwidth(vP*.5); float l2=1.-min(min(g2.x,g2.y),1.);
+  float fade=smoothstep(uFs,1.,d);
+  float a=(l1*.07+l2*.15)*fade;
+  float s=1.-shadow(vS,.002);
+  float ao=smoothstep(2.2,0.,length(vP*vec2(.55,.38)))*.22*(1.-uE);
+  float dark=clamp(s*.78+ao,0.,.9)*smoothstep(uFs*.9,1.,d);
+  gl_FragColor=vec4(vec3(.82,.83,.66)*a*(1.-dark),max(a,dark));
+}`;
+const XV_DISC_VS = /* glsl */`
+uniform vec3 uC; uniform int uAx; uniform float uR; out vec2 vQ;
+void main(){ vQ=position.xy; vec3 w=uAx==1?uC+vec3(position.x,0.,position.y)*uR:uC+vec3(0.,position.x,position.y)*uR;
+  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
+const XV_DISC_FS = /* glsl */`
+in vec2 vQ; uniform float uAng,uS,uDir;
+void main(){ float r=length(vQ); if(r>1.)discard;
+  float th=atan(vQ.y,vQ.x);
+  float d=mod(uDir*(uAng-th)+31.4159,3.14159);
+  float trail=exp(-d*2.2);
+  float band=smoothstep(.12,.2,r)*smoothstep(1.,.93,r);
+  float a=uS*band*(.07+.30*trail)*(.6+.4*r);
+  float rim=smoothstep(.9,.985,r)*smoothstep(1.,.985,r)*uS*.35;
+  gl_FragColor=vec4(vec3(.62,.68,.78)*(a*.6+rim*1.4),a+rim);
+}`;
+
+// The site logo is light type for dark backgrounds; the decal needs dark type on white, as on the aircraft.
+function xvLogoTexture(onReady) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 288;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = false; texture.colorSpace = THREE.NoColorSpace; texture.anisotropy = 8;
+  const image = new Image();
+  image.onload = () => {
+    const ink = document.createElement('canvas'); ink.width = 1024; ink.height = 288;
+    const ic = ink.getContext('2d'); ic.drawImage(image, 0, 0, 1024, 288);
+    const data = ic.getImageData(0, 0, 1024, 288), px = data.data;
+    for (let y = 0; y < 288; y++) for (let x = 300; x < 1024; x++) {
+      const i = (y * 1024 + x) * 4;
+      if (px[i] > 200 && px[i + 1] > 200 && px[i + 2] > 190) { px[i] = 46; px[i + 1] = 58; px[i + 2] = 16; }
+    }
+    ic.putImageData(data, 0, 0);
+    ctx.drawImage(ink, 0, 0);
+    texture.needsUpdate = true; onReady();
+  };
+  image.src = 'assets/raj-logo.png';
+  return texture;
+}
+
+export function mountExploded(stage, { panel } = {}) {
+  let renderer;
+  const loading = stage.querySelector('.viewer-loading');
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(0x000000, 0);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
-    const room = new RoomEnvironment(), gen = new THREE.PMREMGenerator(renderer);
-    environment = gen.fromScene(room, .035); scene.environment = environment.texture; room.dispose(); gen.dispose();
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   } catch {
-    renderer?.dispose(); renderer?.forceContextLoss(); done();
+    loading?.remove();
     const preview = previewSurface(stage, 'vtol', 'xv-gl');
-    return { set() {}, destroy: () => preview.remove() };
+    return { set() {}, resize() {}, destroy: () => preview.remove() };
   }
+  renderer.setClearColor(0x000000, 0);
   const canvas = renderer.domElement;
-  canvas.className = 'xv-gl';
-  stage.prepend(canvas); done();
-  scene.add(new THREE.HemisphereLight(0xfffdf5, 0x3a3e28, 1.2));
-  const key = new THREE.DirectionalLight(0xfff2d6, 2.1); key.position.set(-3, 8, 6); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xd2e4ff, 1.4); rim.position.set(5, 3, -6); scene.add(rim);
+  canvas.className = 'xv-gl'; canvas.setAttribute('aria-hidden', 'true');
+  stage.prepend(canvas);
+  const labelBox = document.createElement('div');
+  labelBox.className = 'xv-labels'; labelBox.setAttribute('aria-hidden', 'true');
+  stage.append(labelBox);
 
-  const { model } = makeModel('vtol', true);
-  addInternals(model);
-  const rig = new THREE.Group();
-  rig.add(model); scene.add(rig);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, .1, 60);
+  camera.layers.enable(1);
+  // shadow map from the key light; 1024² on phones
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const SM = small ? 1024 : 2048;
+  const shadowTarget = new THREE.WebGLRenderTarget(SM, SM);
+  const depth = new THREE.DepthTexture(SM, SM);
+  depth.type = THREE.UnsignedIntType; depth.compareFunction = THREE.LessEqualCompare;
+  depth.minFilter = depth.magFilter = THREE.LinearFilter;
+  shadowTarget.depthTexture = depth;
+  const lightCam = new THREE.OrthographicCamera(-3.3, 3.3, 3.3, -3.3, 1, 24);
+  lightCam.position.set(-.45, .85, .35).normalize().multiplyScalar(12); lightCam.lookAt(0, 0, 0);
+  lightCam.updateMatrixWorld(); lightCam.layers.set(0);
+  const LVP = new THREE.Matrix4().multiplyMatrices(lightCam.projectionMatrix, lightCam.matrixWorldInverse);
 
-  // One group per assembly and side, each with its own materials so it can fade and glow alone.
-  const groups = new Map(), box = new THREE.Box3(), center = new THREE.Vector3();
-  model.updateMatrixWorld(true);
-  for (const child of [...model.children]) {
-    const tag = child.userData.part || 'fuselage';
-    box.setFromObject(child).getCenter(center);
-    const side = center.x > .2 ? 1 : center.x < -.2 ? -1 : 0;
-    const id = tag + side;
-    if (!groups.has(id)) {
-      const group = new THREE.Group();
-      group.userData = { tag, side, mats: new Map(), fade: 1, glow: 0, rest: new THREE.Vector3() };
-      groups.set(id, group); model.add(group);
-    }
-    const group = groups.get(id);
-    group.add(child);
-    child.traverse(o => {
-      if (!o.isMesh) return;
-      const { mats } = group.userData;
-      if (!mats.has(o.material)) {
-        const copy = o.material.clone();
-        copy.emissive = new THREE.Color(0xfa681c); copy.emissiveIntensity = 0;
-        mats.set(o.material, copy);
+  let disposed = false, ready = false;
+  const shared = {
+    uE: { value: 0 }, uT: { value: 0 }, uLVP: { value: LVP }, uSh: { value: depth }, uShT: { value: 1 / SM },
+    uHiA: { value: new Float32Array(24) }, uLogo: { value: xvLogoTexture(() => request()) }
+  };
+  const depthMat = new THREE.ShaderMaterial({
+    vertexShader: XV_DEPTH_VS, fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
+    uniforms: { uE: shared.uE }, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 3
+  });
+  const premultiplied = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation };
+  const quad = new THREE.PlaneGeometry(2, 2);
+  const floor = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+    vertexShader: XV_FLOOR_VS, fragmentShader: XV_FLOOR_FS, ...premultiplied,
+    uniforms: { uE: shared.uE, uLVP: shared.uLVP, uSh: shared.uSh, uShT: shared.uShT, uFy: { value: -.343 }, uFs: { value: 7 } }
+  }));
+  floor.frustumCulled = false; floor.renderOrder = 1; floor.layers.set(1); scene.add(floor);
+
+  const parts = [], holders = [], discs = [], labels = [], materials = new Map();
+  function partMaterial(source) {
+    if (materials.has(source.name)) return materials.get(source.name);
+    const x = source.userData || {}, c = source.color;
+    const material = new THREE.ShaderMaterial({
+      vertexShader: XV_PART_VS, fragmentShader: XV_PART_FS, side: THREE.DoubleSide,
+      uniforms: {
+        ...shared,
+        uCol: { value: new THREE.Vector3(c.r, c.g, c.b) },
+        uM: { value: new THREE.Vector4(source.roughness, source.metalness, x.clearcoat ?? source.clearcoat ?? 0, x.carbonWeave || 0) },
+        uEm: { value: x.emissive || 0 }
       }
-      o.material = mats.get(o.material);
     });
+    materials.set(source.name, material);
+    return material;
   }
-  groups.forEach(g => box.setFromObject(g).getCenter(g.userData.rest));
-
-  let narrow = false, progress = 0, active = -1, sized = false;
-  const size = { w: 1, h: 1 };
-  // phones look from higher up, so the fore-and-aft separation runs down the tall stage
-  const yawAt = p => narrow ? -.5 + p * .62 : -.62 + p * .9;
-  function place(p) {
-    groups.forEach(g => {
-      const { tag, side } = g.userData, spec = EXPLODE[tag] || EXPLODE.fuselage;
-      const vector = narrow ? spec.narrow : spec.wide;
-      const e = ease(Math.max(0, Math.min(1, (Math.min(1, p / .26) - spec.delay) / (1 - .34))));
-      g.position.set(vector[0] * (side || 0) * e, vector[1] * e, vector[2] * e);
-    });
-    rig.rotation.set(narrow ? .78 : .34, yawAt(p), 0);
-    rig.updateMatrixWorld(true);
-  }
-  // Frame the fully exploded aircraft across the whole yaw sweep, so nothing leaves the stage while scrolling.
-  function fit() {
-    const { width, height } = stage.getBoundingClientRect();
-    if (!width || !height) return false;
-    renderer.setSize(width, height, false);
-    size.w = width; size.h = height;
-    narrow = width / height < (window.innerWidth < 900 ? 1.3 : .8);
-    camera.aspect = width / height; camera.zoom = 1;
-    camera.position.set(0, 0, 30); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-    const all = new THREE.Box3(), sample = new THREE.Vector3();
-    let ex = .01, ey = .01;
-    for (const p of [.3, .65, 1]) {
-      place(p); all.expandByObject(rig);
-    }
-    all.getCenter(center);
-    camera.lookAt(center); camera.updateMatrixWorld();
-    for (const p of [.3, .65, 1]) {
-      place(p);
-      rig.traverse(o => {
-        const v = o.geometry?.attributes.position;
-        if (!o.isMesh || !v) return;
-        for (let i = 0; i < v.count; i += 4) {
-          sample.fromBufferAttribute(v, i).applyMatrix4(o.matrixWorld).project(camera);
-          ex = Math.max(ex, Math.abs(sample.x)); ey = Math.max(ey, Math.abs(sample.y));
+  // Bake every part into root space and merge per material (and per pivot for turning parts); the explode
+  // offset and time window ride along as vertex attributes, so 411 parts draw in about 40 calls.
+  function build(gltf) {
+    const root = gltf.scene.getObjectByName('RJS-H1') || gltf.scene;
+    gltf.scene.updateMatrixWorld(true);
+    const toRoot = root.matrixWorld.clone().invert();
+    const meshes = [];
+    root.traverse(o => { if (o.isMesh) meshes.push(o); });
+    meshes.sort((a, b) => (a.userData.index ?? 0) - (b.userData.index ?? 0));
+    const buckets = new Map(), M = new THREE.Matrix4(), NM = new THREE.Matrix3(), v = new THREE.Vector3();
+    for (const o of meshes) {
+      const d = o.userData;
+      const part = {
+        cat: d.cat, off: d.offMM.map(n => n / 1000), t: d.t, c: d.centerMM, nf: o.geometry.index.count / 3,
+        min: new THREE.Vector3(Infinity, Infinity, Infinity), max: new THREE.Vector3(-Infinity, -Infinity, -Infinity)
+      };
+      parts.push(part);
+      M.multiplyMatrices(toRoot, o.matrixWorld);
+      const pivot = d.pivotMM ? new THREE.Vector3(...d.pivotMM).multiplyScalar(.001) : null;
+      const hkey = pivot ? d.pivotMM.join() : '';
+      let holder = null;
+      if (pivot) {
+        holder = holders.find(h => h.key === hkey);
+        if (!holder) {
+          holder = { key: hkey, group: new THREE.Group(), pivot, axis: d.axis, spin: d.spinDir || 1, cat: d.cat, ang: Math.random() * 6, blade: null };
+          holder.group.position.copy(pivot); scene.add(holder.group); holders.push(holder);
         }
-      });
+        if (d.mat === 'blade') holder.blade = part;
+      }
+      const bkey = hkey + '|' + o.material.name;
+      if (!buckets.has(bkey)) buckets.set(bkey, { material: o.material, holder, items: [], verts: 0, indices: 0 });
+      const bucket = buckets.get(bkey);
+      bucket.items.push({ o, part, M: M.clone(), pivot });
+      bucket.verts += o.geometry.attributes.position.count; bucket.indices += o.geometry.index.count;
     }
-    camera.zoom = Math.min(.94 / ex, (narrow ? .9 : .86) / ey);
+    for (const bucket of buckets.values()) {
+      const pos = new Float32Array(bucket.verts * 3), nor = new Int8Array(bucket.verts * 3);
+      const off = new Float32Array(bucket.verts * 3), tc = new Float32Array(bucket.verts * 3), index = new Uint32Array(bucket.indices);
+      let vi = 0, ii = 0;
+      for (const { o, part, M: m, pivot } of bucket.items) {
+        const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index;
+        NM.getNormalMatrix(m);
+        const cat = Math.max(0, XV_CATS.indexOf(part.cat));
+        for (let i = 0; i < I.count; i++) index[ii++] = I.getX(i) + vi;
+        for (let i = 0; i < P.count; i++, vi++) {
+          v.fromBufferAttribute(P, i).applyMatrix4(m);
+          part.min.min(v); part.max.max(v);
+          if (pivot) v.sub(pivot);
+          pos[vi * 3] = v.x; pos[vi * 3 + 1] = v.y; pos[vi * 3 + 2] = v.z;
+          v.fromBufferAttribute(N, i).applyMatrix3(NM).normalize();
+          nor[vi * 3] = Math.round(v.x * 127); nor[vi * 3 + 1] = Math.round(v.y * 127); nor[vi * 3 + 2] = Math.round(v.z * 127);
+          off[vi * 3] = part.off[0]; off[vi * 3 + 1] = part.off[1]; off[vi * 3 + 2] = part.off[2];
+          tc[vi * 3] = part.t[0]; tc[vi * 3 + 1] = part.t[1]; tc[vi * 3 + 2] = cat;
+        }
+        g.dispose();
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geometry.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+      geometry.setAttribute('aOff', new THREE.BufferAttribute(off, 3));
+      geometry.setAttribute('aTC', new THREE.BufferAttribute(tc, 3));
+      geometry.setIndex(new THREE.BufferAttribute(index, 1));
+      const mesh = new THREE.Mesh(geometry, partMaterial(bucket.material));
+      mesh.frustumCulled = false;
+      (bucket.holder ? bucket.holder.group : scene).add(mesh);
+    }
+    gltf.scene.traverse(o => { if (o.material) o.material.dispose(); });
+    // propeller blur discs, one per blade set
+    for (const h of holders) {
+      if (!h.blade) continue;
+      const disc = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+        vertexShader: XV_DISC_VS, fragmentShader: XV_DISC_FS, ...premultiplied, side: THREE.DoubleSide,
+        uniforms: { uC: { value: new THREE.Vector3() }, uAx: { value: h.axis === 'y' ? 1 : 0 }, uR: { value: h.axis === 'y' ? .292 : .202 }, uAng: { value: 0 }, uS: { value: 0 }, uDir: { value: h.spin } }
+      }));
+      disc.frustumCulled = false; disc.renderOrder = 2; disc.layers.set(1); disc.visible = false;
+      scene.add(disc); discs.push({ disc, holder: h });
+    }
+    buildLabels();
+  }
+  function buildLabels() {
+    for (const [cat, name] of Object.entries(XV_NAMES)) {
+      let ps = parts.filter(p => p.cat === cat && (p.c[2] >= -5 || ['h2', 'power', 'shell', 'pprop', 'battery', 'gimbal', 'payload'].includes(cat)));
+      if (!ps.length) continue;
+      if (cat === 'prop' || cat === 'motor') ps = ps.filter(p => p.c[0] > 0).slice(0, 1);
+      let w = 0, c = [0, 0, 0], off = [0, 0, 0];
+      for (const p of ps) { const k = p.nf; w += k; for (let i = 0; i < 3; i++) { c[i] += p.c[i] * k; off[i] += p.off[i] * 1000 * k; } }
+      c = c.map(n => n / w / 1000); off = off.map(n => n / w / 1000);
+      if (cat === 'skin' || cat === 'aileron') c[2] = cat === 'aileron' ? 1.18 : 1.25;
+      if (cat === 'prop') c[0] += .2;
+      if (cat === 'gear') { c[1] -= .05; c[0] += .42; }
+      if (cat === 'payload') { c[1] -= .16; c[0] += .12; }
+      const el = document.createElement('div');
+      el.className = 'xv-lab' + (XV_MAJOR.includes(cat) ? '' : ' minor');
+      el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = name;
+      labelBox.append(el);
+      labels.push({ el, c, off, w: 0, h: 0, x: NaN, y: NaN, o: -1 });
+    }
+  }
+
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.load(XV_MODEL, gltf => {
+    if (disposed) return;
+    build(gltf); ready = true; loading?.remove(); resize();
+  }, e => {
+    if (loading && e.total) loading.textContent = 'Loading 3D view… ' + Math.round(e.loaded / e.total * 100) + '%';
+  }, () => {
+    if (loading) loading.textContent = 'The 3D model could not load. Please reload the page.';
+  });
+
+  // Page state: target progress, chapter for the rim highlight, and whether motion is allowed.
+  let tp = .7, sp = -1, chap = -1, still = true, T = 0, raf = 0, last = 0, visible = false;
+  let W = 1, H = 1, free = { x: 0, y: 0, w: 1, h: 1 };
+  const DEG = Math.PI / 180, tanV = Math.tan(15 * DEG);
+  const b = new THREE.Vector3(), r = new THREE.Vector3(), u = new THREE.Vector3(), q = new THREE.Vector3(), o3 = new THREE.Vector3(), tgt = new THREE.Vector3();
+  function resize() {
+    const s = stage.getBoundingClientRect();
+    if (!s.width || !s.height) return;
+    W = s.width; H = s.height;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
+    renderer.setSize(W, H, false);
+    // the area of the stage not covered by the caption panel, which the aircraft and labels must stay inside
+    free = { x: 0, y: 34, w: W, h: H - 34 };
+    const p = panel?.getBoundingClientRect();
+    if (p && p.width && p.right > s.left && p.left < s.right && p.bottom > s.top && p.top < s.bottom) {
+      if (p.width < s.width * .6) { free.x = p.right - s.left + 12; free.w = W - free.x - 8; }
+      else free.h = p.top - s.top - free.y - 6;
+    }
+    camera.aspect = W / H;
+    camera.setViewOffset(W, H, W / 2 - (free.x + free.w / 2), H / 2 - (free.y + free.h / 2), W, H);
     camera.updateProjectionMatrix();
-    return true;
+    // minor labels only where there is room for all fourteen
+    labelBox.classList.toggle('compact', free.w < 600);
+    for (const l of labels) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+    request(true);
   }
-  const point = new THREE.Vector3();
-  function pin() {
-    if (!mark) return;
-    if (active < 0) { mark.classList.remove('on'); return; }
-    const tags = items[active];
-    let best = null;
-    groups.forEach(g => {
-      if (!tags.includes(g.userData.tag)) return;
-      point.copy(g.userData.rest).add(g.position).applyMatrix4(model.matrixWorld).project(camera);
-      if (!best || point.z < best.z) best = point.clone();
+  function frame(now) {
+    raf = 0;
+    const dt = last ? Math.min((now - last) / 1000, .05) : 0; last = now;
+    if (sp < 0 || still) sp = tp;
+    else { sp += (tp - sp) * (1 - Math.pow(.0009, dt)); if (Math.abs(tp - sp) < 1e-4) sp = tp; }
+    const E = xvExplode(sp);
+    // propellers and the gimbal only move while the aircraft is (nearly) assembled
+    const live = !still && E < .3;
+    if (live) T += dt;
+    shared.uE.value = E; shared.uT.value = T;
+    let glowing = false;
+    const hi = shared.uHiA.value, set = XV_HI[chap] || [];
+    XV_CATS.forEach((cat, i) => {
+      const target = set.includes(cat) ? 1 : 0;
+      hi[i] = still ? target : hi[i] + (target - hi[i]) * Math.min(1, dt * 5);
+      if (Math.abs(target - hi[i]) < .002) hi[i] = target; else glowing = true;
     });
-    if (!best) return;
-    mark.style.transform = 'translate(' + ((best.x + 1) * size.w / 2).toFixed(1) + 'px,' + ((1 - best.y) * size.h / 2).toFixed(1) + 'px)';
-    mark.classList.add('on');
-  }
-  function draw() {
-    frame = 0;
-    if (!sized) sized = fit();
-    place(progress);
-    const still = reducedMotion.matches;
-    let moving = false;
-    groups.forEach(g => {
-      const d = g.userData, lit = active >= 0 && items[active].includes(d.tag);
-      const fade = active < 0 || lit ? 1 : .2, glow = lit ? .32 : 0;
-      d.fade = still ? fade : d.fade + (fade - d.fade) * .2;
-      d.glow = still ? glow : d.glow + (glow - d.glow) * .2;
-      if (Math.abs(d.fade - fade) < .004) d.fade = fade; else moving = true;
-      if (Math.abs(d.glow - glow) < .004) d.glow = glow; else moving = true;
-      d.mats.forEach(m => {
-        const see = d.fade < .999;
-        if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; }
-        m.opacity = d.fade; m.depthWrite = !see; m.emissiveIntensity = d.glow;
-      });
-    });
+    const S = still ? 0 : Math.pow(1 - xvSm(0, .07, E), 2);
+    for (const h of holders) {
+      if (h.blade && !still) h.ang += dt * h.spin * (34 * S + .8 * (1 - xvSm(.05, .3, E)));
+      if (h.cat === 'gimbal') h.ang = still ? 0 : Math.sin(T * .45) * .85;
+      if (h.cat !== 'door') h.group.rotation[h.axis] = h.ang;
+    }
+    for (const { disc, holder } of discs) {
+      disc.visible = S > .02;
+      if (!disc.visible) continue;
+      const un = disc.material.uniforms;
+      xvPartOff(holder.blade, E, o3);
+      un.uC.value.copy(holder.pivot).add(o3); if (holder.axis === 'y') un.uC.value.y += .002;
+      un.uS.value = S; un.uAng.value = holder.ang;
+    }
+    floor.material.uniforms.uFy.value = -.343 - .6 * xvSm(0, .5, E);
+    // camera: the reference keyframes, pulled back only as far as needed to keep every part inside the free area
+    const k = xvCam(sp);
+    const idle = still ? 0 : Math.sin(T * .25) * 4 * (1 - xvSm(0, .1, sp) + xvSm(.92, 1, sp));
+    const az = (k[1] + idle) * DEG, el = k[2] * DEG;
+    tgt.set(0, k[4], 0);
+    b.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+    r.set(b.z, 0, -b.x).normalize(); u.crossVectors(b, r);
+    const mX = Math.max(.1, (free.w / 2 - 10) / (W / 2)), mY = Math.max(.1, (free.h / 2 - 10) / (H / 2));
+    const tanH = tanV * W / H;
+    let d = k[3];
+    for (const p of parts) {
+      xvPartOff(p, E, o3);
+      for (let c = 0; c < 8; c++) {
+        q.set(c & 1 ? p.max.x : p.min.x, c & 2 ? p.max.y : p.min.y, c & 4 ? p.max.z : p.min.z).add(o3).sub(tgt);
+        const need = q.dot(b) + Math.max(Math.abs(q.dot(r)) / (mX * tanH), Math.abs(q.dot(u)) / (mY * tanV));
+        if (need > d) d = need;
+      }
+    }
+    camera.position.copy(tgt).addScaledVector(b, d);
+    camera.lookAt(tgt); camera.updateMatrixWorld();
+    renderer.setRenderTarget(shadowTarget);
+    scene.overrideMaterial = depthMat;
+    renderer.render(scene, lightCam);
+    scene.overrideMaterial = null;
+    renderer.setRenderTarget(null);
     renderer.render(scene, camera);
-    pin();
-    if (moving) frame = requestAnimationFrame(draw);
+    // labels show around full explode, clamped inside the free area
+    const show = +(xvSm(.6, .65, sp) * (1 - xvSm(.74, .78, sp))).toFixed(3);
+    const placed = [];
+    for (const l of labels) {
+      if (l.o !== show) { l.el.style.opacity = show; l.o = show; }
+      if (!show || !l.w) continue;
+      q.set(l.c[0] + l.off[0] * E, l.c[1] + l.off[1] * E, l.c[2] + l.off[2] * E).project(camera);
+      l.px = xvClamp((q.x * .5 + .5) * W - 5, free.x + 6, free.x + free.w - l.w - 6);
+      l.py = xvClamp((-q.y * .5 + .5) * H - 10, free.y, free.y + free.h - l.h - 6);
+      placed.push(l);
+    }
+    // nudge overlapping pills apart vertically, top to bottom, then keep them inside the free area
+    placed.sort((m, n) => m.py - n.py);
+    placed.forEach((l, i) => {
+      for (let j = 0; j < i; j++) {
+        const m = placed[j];
+        if (l.px < m.px + m.w + 4 && m.px < l.px + l.w + 4 && l.py < m.py + m.h + 3) l.py = m.py + m.h + 3;
+      }
+    });
+    for (let i = placed.length - 1, floorY = free.y + free.h - 6; i >= 0; i--) {
+      const l = placed[i];
+      for (let j = i + 1; j < placed.length; j++) {
+        const m = placed[j];
+        if (l.px < m.px + m.w + 4 && m.px < l.px + l.w + 4) l.py = Math.min(l.py, m.py - l.h - 3);
+      }
+      l.py = Math.max(free.y, Math.min(l.py, floorY - l.h));
+      const x = Math.round(l.px), y = Math.round(l.py);
+      if (x !== l.x || y !== l.y) { l.el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; l.x = x; l.y = y; }
+    }
+    if (visible && (sp !== tp || live || glowing)) raf = requestAnimationFrame(frame); else last = 0;
   }
-  const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
-  const observer = new ResizeObserver(() => { sized = false; request(); });
-  observer.observe(stage);
-  request();
+  function request(force) {
+    if (!ready || raf || (!visible && !force)) return;
+    raf = requestAnimationFrame(frame);
+  }
+  const io = new IntersectionObserver(entries => { visible = entries[entries.length - 1].isIntersecting; if (visible) request(); });
+  io.observe(stage);
+  const ro = new ResizeObserver(() => resize());
+  ro.observe(stage); if (panel) ro.observe(panel);
 
   return {
-    set(p, index) { progress = p; active = index; request(); },
+    // p: pin progress 0..1, c: chapter for the highlight (-1 for none), isStill: no smoothing, spin or sway
+    set(p, c, isStill) {
+      tp = xvClamp(p, 0, 1); chap = c; if (isStill !== still) { still = isStill; sp = -1; }
+      request();
+    },
+    resize,
     destroy() {
-      cancelAnimationFrame(frame); observer.disconnect(); canvas.remove();
-      const geos = new Set(), mats = new Set();
-      scene.traverse(o => { if (o.geometry) geos.add(o.geometry); if (o.material) mats.add(o.material); });
-      groups.forEach(g => g.userData.mats.forEach((copy, original) => { mats.add(copy); mats.add(original); }));
-      mats.forEach(m => { m.map?.dispose(); m.dispose(); }); geos.forEach(g => g.dispose());
-      environment?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      disposed = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
+      canvas.remove(); labelBox.remove(); loading?.remove();
+      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      materials.forEach(m => m.dispose()); depthMat.dispose(); quad.dispose();
+      shared.uLogo.value.dispose(); depth.dispose(); shadowTarget.dispose();
+      renderer.dispose(); renderer.forceContextLoss();
     }
   };
 }

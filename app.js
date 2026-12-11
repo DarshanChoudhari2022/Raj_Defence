@@ -98,96 +98,68 @@ function whySection() {
  +'</ul></div>'
  +'<div class="why-safety"><div class="why-wrap">'+icon('shield-check')+'<div><h3>Hydrogen safety</h3><p>Every fuel system is leak-tested before it leaves the factory. Our ground-handling procedures come from the gas-plant safety practice of our parent company.</p></div><a href="#/company">Our gas-engineering story'+icon('arrow-right')+'</a></div></div></section>';
 }
-// Exploded RJS-H1. Names and roles follow the RJS-H1 facts in platforms.js; `tags` are model assemblies in viewer.js.
-const explodedParts=[
- {key:'tank',tags:['tank'],title:'Hydrogen cylinder',text:'Stores the compressed hydrogen. A full cylinder is swapped in minutes between flights.'},
- {key:'cell',tags:['cell'],title:'PEM fuel cell',text:'Combines hydrogen with oxygen from the air to make electricity. It gives off only water vapour and a little heat.'},
- {key:'battery',tags:['battery'],title:'Li-ion buffer battery',text:'Supplies the burst of power for vertical take-off and landing, then recharges from the fuel cell in flight.'},
- {key:'rotors',tags:['boom'],title:'Lift rotors on two booms',text:'Four electric lift rotors raise the aircraft straight up, so it needs no runway.'},
- {key:'wing',tags:['wing','tail'],title:'Wing and V-tail',text:'A long, high-aspect-ratio wing carries the aircraft in cruise. The V-tail steers it.'},
- {key:'pusher',tags:['pusher'],title:'Rear pusher propeller',text:'Drives the aircraft forward once it is flying on the wing.'},
- {key:'payload',tags:['payload'],title:'EO/IR sensor turret',text:'A stabilised day and night camera under the nose. The aircraft carries up to 5 kg of payload.'}
+// Exploded RJS-H1. Copy follows the RJS-H1 exploded-view reference; each step starts where the reference's chapter takes over.
+const xvSteps=[
+ {at:0,title:'RAJAS RJS-H1',text:'Hydrogen fuel-cell VTOL · 5-hour flight time',pinnedOnly:true},
+ {at:.066,title:'Rotors off, shell up',text:'The four lift propellers and the rear pusher come off first. Then the fuselage shell and the forward hatch rise clear, opening the bay that carries the power system.'},
+ {at:.234,title:'Skins slide off the structure',text:'Wing skins and ailerons move outboard to show the rib-and-spar frame beneath. The V-tail, landing gear, twin booms and the four lift motors separate on their own axes, and the gimbal camera and payload winch drop away from the belly.'},
+ {at:.401,title:'Hybrid power at the core',text:'The hydrogen tank, the PEM fuel cell and the lift battery drop out of the fuselage. The fuel cell turns hydrogen into electricity for cruise; the battery delivers the high power for vertical take-off and landing, and supports the fuel cell for extra range — together, 5 hours in the air. The cylinder is removable: a belly hatch opens and it lowers out for refilling.'},
+ {at:.569,title:'Every part in its place',text:'The complete assembly, drawn apart.',extra:'<dl class="xv-stats"><div><dt>parts shown</dt><dd>411</dd></div><div><dt>flight time</dt><dd>5 h</dd></div><div><dt>payload</dt><dd>5 kg</dd></div></dl>'},
+ {at:.737,title:'Built back, part by part',text:'The same sequence, in reverse: fuel cell, battery and tank, then structure, skins, shell — and finally the rotors spin back up.'},
+ {at:.905,title:'Ready for the mission',text:'RAJAS RJS-H1 — hydrogen fuel-cell and battery hybrid, fixed-wing VTOL with 5 hours of flight time.',extra:'<a class="line-btn" href="#/systems/rjs-h1/configuration"><span></span>Explore in 3D</a>'}
 ];
 function explodedSection(){
- const parts=explodedParts.map((p,i)=>'<li data-part="'+p.key+'"><button type="button" data-index="'+i+'"><strong>'+p.title+'</strong><span>'+p.text+'</span></button></li>').join('');
+ const steps=xvSteps.map((s,i)=>'<li class="xv-step'+(s.pinnedOnly?' xv-pinned-only':'')+'"><h3>'+s.title+'</h3><p>'+s.text+'</p>'+(s.extra||'')+'</li>').join('');
  return '<section class="xv" id="inside-rjs-h1" aria-labelledby="xv-title">'
- +'<div class="xv-intro"><h2 id="xv-title">Inside the RJS-H1</h2><p>Our hydrogen UAVs share one power system. Scroll to take the RJS-H1 apart and see where each part sits.</p></div>'
+ +'<div class="xv-intro"><h2 id="xv-title">Inside the RJS-H1</h2><p>Four lift rotors, a pusher propeller, a hybrid power core — hydrogen fuel cell plus lift battery — an EO/IR gimbal camera and a payload winch for tether delivery.<span class="xv-scroll-only"> Scroll to take it apart along its assembly lines — and watch it come back together.</span></p></div>'
  +'<div class="xv-track"><div class="xv-pin">'
- +'<div class="xv-stage" id="xv-stage"><p class="viewer-loading" role="status">Loading 3D view…</p><span class="xv-mark" aria-hidden="true"></span><p class="xv-note">Illustrative concept, not production geometry</p></div>'
- +'<div class="xv-panel"><p class="xv-hint" aria-hidden="true">Keep scrolling to separate the parts</p><ol class="xv-parts" aria-label="Main assemblies of the RJS-H1">'+parts+'</ol><div class="xv-progress" aria-hidden="true"><i></i></div></div>'
+ +'<div class="xv-stage" id="xv-stage"><p class="viewer-loading" role="status">Loading 3D view…</p><p class="xv-note">Illustrative concept, not production geometry</p></div>'
+ +'<div class="xv-panel"><ol class="xv-steps" aria-label="How the RJS-H1 comes apart">'+steps+'</ol><div class="xv-progress" aria-hidden="true"><i></i></div></div>'
  +'</div></div></section>';
 }
 let explodedCleanup;
-// Scrolling separates the aircraft, then names each assembly in turn. Without room to pin, or with reduced motion, it shows fully exploded with every part listed.
+// Scrolling takes the aircraft apart and puts it back together. Without room to pin, or with reduced motion, it shows the exploded assembly with every step listed.
 function mountExploded(){
  explodedCleanup?.();explodedCleanup=null;
  const root=main.querySelector('.xv');
  if(!root)return;
- const track=root.querySelector('.xv-track'),pin=root.querySelector('.xv-pin'),panel=root.querySelector('.xv-panel'),intro=root.querySelector('.xv-intro');
- const stage=root.querySelector('.xv-stage'),bar=root.querySelector('.xv-progress i'),buttons=[...root.querySelectorAll('.xv-parts button')];
- const count=explodedParts.length,split=.26;
- let ctrl=null,target=0,shown=-1,frame=0,picked=-1;
- const indexAt=p=>p<split?-1:Math.min(count-1,Math.floor((p-split)/(1-split-.02)*count));
- function paint(p){
-  const pinned=root.classList.contains('pinned');
-  const index=pinned?indexAt(p):picked;
-  root.dataset.part=index<0?'':explodedParts[index].key;
-  buttons.forEach((b,i)=>{b.toggleAttribute('aria-current',i===index);b.parentNode.classList.toggle('on',i===index);});
-  bar.style.transform='scaleX('+(pinned?p:1)+')';
-  ctrl?.set(pinned?p:1,index);
- }
- function glide(){
-  shown+=(target-shown)*.14;
-  if(Math.abs(target-shown)<.0008)shown=target;
-  paint(shown);
-  frame=shown===target?0:requestAnimationFrame(glide);
- }
+ const track=root.querySelector('.xv-track'),pin=root.querySelector('.xv-pin'),panel=root.querySelector('.xv-panel');
+ const stage=root.querySelector('.xv-stage'),bar=root.querySelector('.xv-progress i'),steps=[...root.querySelectorAll('.xv-step')];
+ let ctrl=null,shown=-2;
+ const stepAt=p=>xvSteps.reduce((c,s,i)=>p>=s.at?i:c,0);
  function measure(){
   const top=header.offsetHeight,distance=track.offsetHeight-pin.offsetHeight;
   return Math.max(0,Math.min(1,(top-track.getBoundingClientRect().top)/Math.max(1,distance)));
  }
- function onScroll(){
-  if(!root.classList.contains('pinned'))return;
-  target=measure();
-  if(shown<0){shown=target;paint(shown);}
-  else if(!frame)frame=requestAnimationFrame(glide);
+ function paint(){
+  const pinned=root.classList.contains('pinned');
+  const p=pinned?measure():.7,step=pinned?stepAt(p):-1;
+  if(step!==shown){shown=step;steps.forEach((s,i)=>s.classList.toggle('on',i===step));}
+  bar.style.transform='scaleX('+p.toFixed(4)+')';
+  ctrl?.set(p,step,!pinned);
  }
+ function onScroll(){if(root.classList.contains('pinned'))paint();}
  function layout(){
-  cancelAnimationFrame(frame);frame=0;shown=-1;
   // switching layouts should not animate every caption at once
   root.classList.add('xv-still');
   requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('xv-still')));
   root.style.setProperty('--xv-top',header.offsetHeight+'px');
   // pin only when the stage and caption both fit on screen
-  const pinned=!reduceMotion.matches&&innerHeight-header.offsetHeight>=500;
-  root.classList.toggle('pinned',pinned);
-  if(pinned&&innerWidth>=900)panel.prepend(intro);else track.before(intro);
-  if(pinned)onScroll();else paint(1);
- }
- function onPick(e){
-  const button=e.target.closest('button[data-index]');
-  if(!button)return;
-  const i=+button.dataset.index;
-  if(root.classList.contains('pinned')){
-   // jump to the middle of this part's stretch of scroll
-   const p=split+(i+.5)/count*(1-split-.02);
-   const start=scrollY+track.getBoundingClientRect().top-header.offsetHeight;
-   window.scrollTo({top:start+p*(track.offsetHeight-pin.offsetHeight),behavior:reduceMotion.matches?'auto':'smooth'});
-  } else {picked=picked===i?-1:i;paint(1);}
+  root.classList.toggle('pinned',!reduceMotion.matches&&innerHeight-header.offsetHeight>=420);
+  paint();ctrl?.resize();
  }
  let width=innerWidth,height=innerHeight;
  function onResize(){if(innerWidth===width&&Math.abs(innerHeight-height)<120)return;width=innerWidth;height=innerHeight;layout();}
- root.addEventListener('click',onPick);
  window.addEventListener('scroll',onScroll,{passive:true});
  window.addEventListener('resize',onResize);
  reduceMotion.addEventListener('change',layout);
  layout();
  const unload=loadNearbyScene(stage,({mountExploded:mount})=>{
-  ctrl=mount(stage,explodedParts.map(p=>p.tags));
-  paint(root.classList.contains('pinned')?(shown<0?measure():shown):1);
+  ctrl=mount(stage,{panel});
+  paint();
   return ()=>ctrl.destroy();
  });
- explodedCleanup=()=>{cancelAnimationFrame(frame);unload();root.removeEventListener('click',onPick);window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);reduceMotion.removeEventListener('change',layout);};
+ explodedCleanup=()=>{unload();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);reduceMotion.removeEventListener('change',layout);};
 }
 let flightCleanup;
 // Scrolling flies the aircraft. Without room to pin, or with reduced motion, the story stays static and complete.
