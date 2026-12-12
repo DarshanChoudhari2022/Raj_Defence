@@ -85,10 +85,11 @@ function makeModel(design, shaded) {
       brush.fillStyle = '#858c89';
       for (let x = 5; x < 1024; x += 43) { brush.fillRect(x, y + 4, 2, 2); }
     }
-    for (const [x, angle] of [[250, -Math.PI / 2], [770, Math.PI / 2]]) {
+    // The lathe is laid on its side, so increasing U points up on one flank and down on the other.
+    for (const [x, angle] of [[250, Math.PI / 2], [770, -Math.PI / 2]]) {
       brush.save(); brush.translate(x, 795); brush.rotate(angle);
       brush.fillStyle = marine ? '#426773' : '#4b5946'; brush.font = '600 44px Arial';
-      brush.fillText('RAJ', -50, 0); brush.font = '20px Arial'; brush.fillText('HÃ¢â€šâ€š', 47, 0);
+      brush.fillText('RAJ', -50, 0); brush.font = '20px Arial'; brush.fillText('H₂', 47, 0);
       brush.fillRect(-160, 12, 240, 3); brush.fillStyle = '#d0793b'; brush.fillRect(85, 12, 37, 3);
       brush.restore();
     }
