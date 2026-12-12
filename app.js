@@ -241,6 +241,11 @@ function revealOnScroll() {
  }),{threshold:.3});
  main.querySelectorAll('[data-reveal]').forEach(node=>{node.classList.add('will-reveal');revealObserver.observe(node);});
 }
+const portraitHero=window.matchMedia('(max-width:900px) and (orientation:portrait)');
+function heroMedia(){
+ const base=portraitHero.matches?'assets/hero-film-mobile':'assets/hero-film';
+ return {src:base+'.mp4?v=8',poster:base+'-poster.webp?v=8'};
+}
 function home() {
  const escapeText=text=>text.replace(/&/g,'&amp;');
  const missionNodes=rajasMissions.map(([title],i)=>'<button type="button" class="mission-node" data-mission="'+i+'" aria-pressed="'+(i===0)+'" aria-controls="mission-detail"><span>'+escapeText(missionBreaks[i])+' </span><span>'+escapeText(title.slice(missionBreaks[i].length+1))+'</span></button>').join('');
@@ -249,9 +254,7 @@ function home() {
  const [firstMission,firstPoints]=rajasMissions[0];
  const ticks='<span class="tl-major"></span>'+'<i></i>'.repeat(11);
  const tlItems=[...timelinePhases,...timelinePhases].map(([phase,title,desc])=>'<article class="tl-item"><div class="tl-ruler" aria-hidden="true">'+ticks+'</div><div class="tl-body"><strong>'+phase+'</strong><span>'+title+'</span><p>'+desc+'</p></div></article>').join('');
- const portraitHero=window.matchMedia('(max-width:900px) and (orientation:portrait)');
- const heroSrc=portraitHero.matches?'assets/hero-film-mobile.mp4?v=2':'assets/hero-film.mp4?v=2';
- const heroPoster=portraitHero.matches?'assets/hero-film-mobile-poster.webp?v=2':'assets/hero-film-poster.webp?v=2';
+ const {src:heroSrc,poster:heroPoster}=heroMedia();
  return '<section class="hero hero-with-video" aria-labelledby="hero-title">' +
  '<div class="hero-frame"><div class="hero-scene"><video class="backdrop hero-video" muted loop playsinline preload="metadata" poster="'+heroPoster+'" aria-hidden="true"><source src="'+heroSrc+'" type="video/mp4"></video></div></div>' +
  '<div class="hero-shade" aria-hidden="true"></div>' +
@@ -262,7 +265,6 @@ function home() {
  '<div class="hero-actions"><a class="btn btn-primary" href="#/contact">Request a briefing'+icon('arrow-right')+'</a><button class="btn btn-ghost" data-panel="capability">'+icon('file-text')+'Capability statement</button></div>' +
  '</div>' +
  '<button class="hero-video-toggle" type="button" aria-label="Play hero video">'+icon('play')+'</button>' +
- '<a class="btn hero-3d-link" href="#/systems/rjs-h1/configuration">View RJS-H1 in 3D'+icon('rotate-3d')+'</a>' +
  floating('Why hydrogen','a cleaner, longer-endurance advantage','data-scroll="hydrogen"') +
  '</section>' +
  whySection() +
@@ -609,28 +611,21 @@ function mountHeroVideo(){
  const video=hero.querySelector('.hero-video');
  const source=video.querySelector('source');
  const toggle=hero.querySelector('.hero-video-toggle');
- const portraitQuery=window.matchMedia('(max-width:900px) and (orientation:portrait)');
- // Follow the tail through the two flying shots in the narrow portrait crop.
- function frameFlightShot(){
-  if(portraitQuery.matches){hero.style.setProperty('--film-focus','50%');return;}
-  const frame=video.currentTime*24;
-  let focus=50;
-  if(frame>=108 && frame<171)focus=22+(frame-108)*.22;
-  if(frame>=360)focus=32+(frame-360)*.08;
-  hero.style.setProperty('--film-focus',focus+'%');
- }
+ let resumeAt=null;
+ let wantsPlayback=!reduceMotion.matches;
  function syncSource(){
-  const mobile=portraitQuery.matches;
-  const nextSrc=mobile?'assets/hero-film-mobile.mp4?v=2':'assets/hero-film.mp4?v=2';
-  const nextPoster=mobile?'assets/hero-film-mobile-poster.webp?v=2':'assets/hero-film-poster.webp?v=2';
-  if(source.getAttribute('src')!==nextSrc){
-   const wasPlaying=!video.paused;
-   source.setAttribute('src',nextSrc);
-   video.setAttribute('poster',nextPoster);
-   video.load();
-   if(wasPlaying && !reduceMotion.matches)start();
-  }
-  frameFlightShot();
+  const {src,poster}=heroMedia();
+  if(source.getAttribute('src')===src)return;
+  resumeAt=resumeAt ?? video.currentTime;
+  source.setAttribute('src',src);
+  video.poster=poster;
+  video.load();
+ }
+ function restorePlayback(){
+  if(resumeAt===null)return;
+  video.currentTime=resumeAt;
+  resumeAt=null;
+  if(wantsPlayback)start();
  }
  function syncPlayback(){
   toggle.setAttribute('aria-label',video.paused?'Play hero video':'Pause hero video');
@@ -641,27 +636,28 @@ function mountHeroVideo(){
   video.muted=true;
   video.play().catch(syncPlayback);
  }
- function onToggle(){if(video.paused)start();else video.pause();}
+ function onToggle(){
+  wantsPlayback=video.paused;
+  if(wantsPlayback)start();else video.pause();
+ }
  function onPreference(){
-  if(reduceMotion.matches)video.pause();
-  else start();
+  wantsPlayback=!reduceMotion.matches;
+  if(wantsPlayback)start();else video.pause();
  }
  toggle.addEventListener('click',onToggle);
  video.addEventListener('play',syncPlayback);
  video.addEventListener('pause',syncPlayback);
- video.addEventListener('timeupdate',frameFlightShot);
- video.addEventListener('seeked',frameFlightShot);
+ video.addEventListener('loadedmetadata',restorePlayback);
  reduceMotion.addEventListener('change',onPreference);
- portraitQuery.addEventListener('change',syncSource);
+ portraitHero.addEventListener('change',syncSource);
  onPreference();
  unmountHeroVideo=()=>{
   reduceMotion.removeEventListener('change',onPreference);
-  portraitQuery.removeEventListener('change',syncSource);
+  portraitHero.removeEventListener('change',syncSource);
   toggle.removeEventListener('click',onToggle);
   video.removeEventListener('play',syncPlayback);
   video.removeEventListener('pause',syncPlayback);
-  video.removeEventListener('timeupdate',frameFlightShot);
-  video.removeEventListener('seeked',frameFlightShot);
+  video.removeEventListener('loadedmetadata',restorePlayback);
   video.pause();
  };
 }
@@ -716,8 +712,7 @@ function animateHero(){
   .from('.hero .marker',{opacity:0,y:-12,duration:.45},.1)
   .from('.hero .floating',{opacity:0,y:16,duration:.6},.65)
   .from('.hero-actions',{opacity:0,y:14,duration:.55},.5)
-  .from('.point',{opacity:0,duration:.5,stagger:.22},1.2)
-  .from('.hero-3d-link',{opacity:0,duration:.45},1.7);
+  .from('.point',{opacity:0,duration:.5,stagger:.22},1.2);
 }
 function render(){
  unmountHeroVideo?.();unmountHeroVideo=null;

@@ -1015,8 +1015,19 @@ export function mountExploded(stage, { panel } = {}) {
   canvas.className = 'xv-gl'; canvas.setAttribute('aria-hidden', 'true');
   stage.prepend(canvas);
   const labelBox = document.createElement('div');
-  labelBox.className = 'xv-labels'; labelBox.setAttribute('aria-hidden', 'true');
+  labelBox.className = 'xv-labels';
+  labelBox.setAttribute('role', 'group');
+  labelBox.setAttribute('aria-label', 'Aircraft parts');
+  const leaderSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  leaderSvg.setAttribute('class', 'xv-leaders');
+  leaderSvg.setAttribute('aria-hidden', 'true');
+  labelBox.append(leaderSvg);
   stage.append(labelBox);
+  const hud = document.createElement('div');
+  hud.className = 'xv-hud';
+  hud.innerHTML = '<span class="xv-hint">Drag to rotate · Click any part</span><button type="button" class="xv-reset" hidden>Reset view</button>';
+  const resetBtn = hud.querySelector('.xv-reset');
+  stage.append(hud);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 60);
@@ -1146,6 +1157,20 @@ export function mountExploded(stage, { panel } = {}) {
     }
     buildLabels();
   }
+  let selectedCat = null;
+  function selectPart(cat) {
+    selectedCat = selectedCat === cat ? null : cat;
+    labelBox.classList.toggle('has-selection', Boolean(selectedCat));
+    for (const l of labels) {
+      const active = l.cat === selectedCat;
+      l.el.setAttribute('aria-pressed', String(active));
+      l.el.classList.toggle('selected', active);
+      l.line.classList.toggle('selected', active);
+      l.dot.classList.toggle('selected', active);
+    }
+    updateReset();
+    request(true);
+  }
   function buildLabels() {
     for (const [cat, name] of Object.entries(XV_NAMES)) {
       let ps = parts.filter(p => p.cat === cat && (p.c[2] >= -5 || ['h2', 'power', 'shell', 'pprop', 'battery', 'gimbal', 'payload'].includes(cat)));
@@ -1158,11 +1183,26 @@ export function mountExploded(stage, { panel } = {}) {
       if (cat === 'prop') c[0] += .2;
       if (cat === 'gear') { c[1] -= .05; c[0] += .42; }
       if (cat === 'payload') { c[1] -= .16; c[0] += .12; }
-      const el = document.createElement('div');
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.dataset.cat = cat;
+      el.setAttribute('aria-pressed', 'false');
       el.className = 'xv-lab' + (XV_MAJOR.includes(cat) ? '' : ' minor');
-      el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = name;
+      el.innerHTML = '<span></span>'; el.firstChild.textContent = name;
+      el.addEventListener('click', e => { e.stopPropagation(); selectPart(cat); });
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('class', 'xv-leader' + (XV_MAJOR.includes(cat) ? '' : ' minor'));
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('class', 'xv-dot' + (XV_MAJOR.includes(cat) ? '' : ' minor'));
+      dot.setAttribute('r', '4');
+      const setHover = on => { line.classList.toggle('hovered', on); dot.classList.toggle('hovered', on); };
+      el.addEventListener('pointerenter', () => setHover(true));
+      el.addEventListener('pointerleave', () => setHover(false));
+      el.addEventListener('focus', () => setHover(true));
+      el.addEventListener('blur', () => setHover(false));
+      leaderSvg.append(line, dot);
       labelBox.append(el);
-      labels.push({ el, c, off, w: 0, h: 0, x: NaN, y: NaN, o: -1 });
+      labels.push({ cat, el, line, dot, c, off, w: 0, h: 0, x: NaN, y: NaN, o: -1 });
     }
   }
 
@@ -1177,8 +1217,44 @@ export function mountExploded(stage, { panel } = {}) {
     if (loading) loading.textContent = 'The 3D model could not load. Please reload the page.';
   });
 
-  // Page state: target progress, chapter for the rim highlight, and whether motion is allowed.
+  // Page state: target progress, chapter for the rim highlight, user orbit offsets, and whether motion is allowed.
   let tp = .7, sp = -1, chap = -1, still = true, T = 0, raf = 0, last = 0, visible = false;
+  let userAz = 0, userEl = 0, targetAz = 0, targetEl = 0;
+  let dragging = false, dragMoved = false, dragX = 0, dragY = 0, dragPid = null;
+  const updateReset = () => { resetBtn.hidden = !(selectedCat || Math.abs(targetAz) > 1 || Math.abs(targetEl) > 1); };
+  const onPointerDown = e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dragging = true; dragMoved = false; dragX = e.clientX; dragY = e.clientY; dragPid = e.pointerId;
+    canvas.classList.add('dragging');
+    canvas.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = e => {
+    if (!dragging || e.pointerId !== dragPid) return;
+    const dx = e.clientX - dragX, dy = e.clientY - dragY;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    dragX = e.clientX; dragY = e.clientY;
+    targetAz -= dx * .38;
+    targetEl = xvClamp(targetEl + dy * .28, -32, 48);
+    updateReset();
+    request(true);
+  };
+  const onPointerUp = e => {
+    if (!dragging || e.pointerId !== dragPid) return;
+    dragging = false; dragPid = null;
+    canvas.classList.remove('dragging');
+    if (!dragMoved && selectedCat) selectPart(null);
+  };
+  const onReset = () => {
+    targetAz = 0; targetEl = 0;
+    if (selectedCat) selectPart(null);
+    updateReset();
+    request(true);
+  };
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  resetBtn.addEventListener('click', onReset);
   let W = 1, H = 1, free = { x: 0, y: 0, w: 1, h: 1 };
   const DEG = Math.PI / 180, tanV = Math.tan(15 * DEG);
   const b = new THREE.Vector3(), r = new THREE.Vector3(), u = new THREE.Vector3(), q = new THREE.Vector3(), o3 = new THREE.Vector3(), tgt = new THREE.Vector3();
@@ -1192,12 +1268,13 @@ export function mountExploded(stage, { panel } = {}) {
     free = { x: 0, y: 34, w: W, h: H - 34 };
     const p = panel?.getBoundingClientRect();
     if (p && p.width && p.right > s.left && p.left < s.right && p.bottom > s.top && p.top < s.bottom) {
-      if (p.width < s.width * .6) { free.x = p.right - s.left + 12; free.w = W - free.x - 8; }
-      else free.h = p.top - s.top - free.y - 6;
+      if (p.top > s.top + s.height * .55 || p.width >= s.width * .6) free.h = p.top - s.top - free.y - 6;
+      else { free.x = p.right - s.left + 12; free.w = W - free.x - 8; }
     }
     camera.aspect = W / H;
     camera.setViewOffset(W, H, W / 2 - (free.x + free.w / 2), H / 2 - (free.y + free.h / 2), W, H);
     camera.updateProjectionMatrix();
+    leaderSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     // minor labels only where there is room for all fourteen
     labelBox.classList.toggle('compact', free.w < 600);
     for (const l of labels) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
@@ -1214,12 +1291,17 @@ export function mountExploded(stage, { panel } = {}) {
     if (live) T += dt;
     shared.uE.value = E; shared.uT.value = T;
     let glowing = false;
-    const hi = shared.uHiA.value, set = XV_HI[chap] || [];
+    const hi = shared.uHiA.value, set = selectedCat ? [selectedCat] : (XV_HI[chap] || []);
     XV_CATS.forEach((cat, i) => {
       const target = set.includes(cat) ? 1 : 0;
-      hi[i] = still ? target : hi[i] + (target - hi[i]) * Math.min(1, dt * 5);
+      hi[i] = still ? target : hi[i] + (target - hi[i]) * Math.min(1, dt * (selectedCat ? 8 : 5));
       if (Math.abs(target - hi[i]) < .002) hi[i] = target; else glowing = true;
     });
+    const orbitLerp = still ? 1 : Math.min(1, dt * 10);
+    const orbiting = Math.abs(targetAz - userAz) > .05 || Math.abs(targetEl - userEl) > .05;
+    userAz += (targetAz - userAz) * orbitLerp;
+    userEl += (targetEl - userEl) * orbitLerp;
+    if (!orbiting) { userAz = targetAz; userEl = targetEl; }
     const S = still ? 0 : Math.pow(1 - xvSm(0, .07, E), 2);
     for (const h of holders) {
       if (h.blade && !still) h.ang += dt * h.spin * (34 * S + .8 * (1 - xvSm(.05, .3, E)));
@@ -1237,8 +1319,8 @@ export function mountExploded(stage, { panel } = {}) {
     floor.material.uniforms.uFy.value = -.343 - .6 * xvSm(0, .5, E);
     // camera: the reference keyframes, pulled back only as far as needed to keep every part inside the free area
     const k = xvCam(sp);
-    const idle = still ? 0 : Math.sin(T * .25) * 4 * (1 - xvSm(0, .1, sp) + xvSm(.92, 1, sp));
-    const az = (k[1] + idle) * DEG, el = k[2] * DEG;
+    const idle = still || Math.abs(targetAz) > .5 || Math.abs(targetEl) > .5 ? 0 : Math.sin(T * .25) * 4 * (1 - xvSm(0, .1, sp) + xvSm(.92, 1, sp));
+    const az = (k[1] + idle + userAz) * DEG, el = xvClamp(k[2] + userEl, -12, 78) * DEG;
     tgt.set(0, k[4], 0);
     b.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
     r.set(b.z, 0, -b.x).normalize(); u.crossVectors(b, r);
@@ -1261,36 +1343,78 @@ export function mountExploded(stage, { panel } = {}) {
     scene.overrideMaterial = null;
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
-    // labels show around full explode, clamped inside the free area
+    // labels show around full explode with crisp left/right leader lines when wide
     const show = +(xvSm(.6, .65, sp) * (1 - xvSm(.74, .78, sp))).toFixed(3);
-    const placed = [];
+    const wideLabels = free.w >= 640;
+    const cx = free.x + free.w / 2;
+    const leftCol = [], rightCol = [], placed = [];
     for (const l of labels) {
-      if (l.o !== show) { l.el.style.opacity = show; l.o = show; }
+      if (l.o !== show) {
+        l.el.style.opacity = show;
+        l.el.style.pointerEvents = show > .25 ? 'auto' : 'none';
+        l.o = show;
+      }
+      labelBox.classList.toggle('labels-ready', show > .25);
       if (!show || !l.w) continue;
       q.set(l.c[0] + l.off[0] * E, l.c[1] + l.off[1] * E, l.c[2] + l.off[2] * E).project(camera);
-      l.px = xvClamp((q.x * .5 + .5) * W - 5, free.x + 6, free.x + free.w - l.w - 6);
-      l.py = xvClamp((-q.y * .5 + .5) * H - 10, free.y, free.y + free.h - l.h - 6);
-      placed.push(l);
-    }
-    // nudge overlapping pills apart vertically, top to bottom, then keep them inside the free area
-    placed.sort((m, n) => m.py - n.py);
-    placed.forEach((l, i) => {
-      for (let j = 0; j < i; j++) {
-        const m = placed[j];
-        if (l.px < m.px + m.w + 4 && m.px < l.px + l.w + 4 && l.py < m.py + m.h + 3) l.py = m.py + m.h + 3;
+      l.ax = xvClamp((q.x * .5 + .5) * W, free.x + 8, free.x + free.w - 8);
+      l.ay = xvClamp((-q.y * .5 + .5) * H, free.y + 8, free.y + free.h - 8);
+      if (wideLabels) {
+        if (l.ax < cx) leftCol.push(l); else rightCol.push(l);
+      } else {
+        l.px = xvClamp(l.ax - l.w / 2, free.x + 6, free.x + free.w - l.w - 6);
+        l.py = xvClamp(l.ay - l.h / 2, free.y, free.y + free.h - l.h - 6);
+        placed.push(l);
       }
-    });
-    for (let i = placed.length - 1, floorY = free.y + free.h - 6; i >= 0; i--) {
-      const l = placed[i];
-      for (let j = i + 1; j < placed.length; j++) {
-        const m = placed[j];
-        if (l.px < m.px + m.w + 4 && m.px < l.px + l.w + 4) l.py = Math.min(l.py, m.py - l.h - 3);
-      }
-      l.py = Math.max(free.y, Math.min(l.py, floorY - l.h));
-      const x = Math.round(l.px), y = Math.round(l.py);
-      if (x !== l.x || y !== l.y) { l.el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; l.x = x; l.y = y; }
     }
-    if (visible && (sp !== tp || live || glowing)) raf = requestAnimationFrame(frame); else last = 0;
+    const arrangeColumn = (col, isLeft) => {
+      col.sort((m, n) => m.ay - n.ay);
+      const top = free.y + 10, bottom = free.y + free.h - 10, gap = 6;
+      for (let i = 0; i < col.length; i++) {
+        const l = col[i];
+        l.py = Math.max(top, l.ay - l.h / 2);
+        if (i > 0) l.py = Math.max(l.py, col[i - 1].py + col[i - 1].h + gap);
+      }
+      for (let i = col.length - 1; i >= 0; i--) {
+        const l = col[i];
+        const maxY = i === col.length - 1 ? bottom - l.h : col[i + 1].py - l.h - gap;
+        l.py = Math.max(top, Math.min(l.py, maxY));
+        l.px = isLeft ? free.x + 8 : free.x + free.w - l.w - 8;
+        const x = Math.round(l.px), y = Math.round(l.py);
+        if (x !== l.x || y !== l.y) { l.el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; l.x = x; l.y = y; }
+        const lx = isLeft ? x + l.w : x, ly = y + l.h / 2;
+        l.line.setAttribute('x1', l.ax.toFixed(1)); l.line.setAttribute('y1', l.ay.toFixed(1));
+        l.line.setAttribute('x2', lx.toFixed(1)); l.line.setAttribute('y2', ly.toFixed(1));
+        l.dot.setAttribute('cx', l.ax.toFixed(1)); l.dot.setAttribute('cy', l.ay.toFixed(1));
+      }
+    };
+    if (wideLabels) {
+      arrangeColumn(leftCol, true);
+      arrangeColumn(rightCol, false);
+    } else {
+      placed.sort((m, n) => m.py - n.py);
+      placed.forEach((l, i) => {
+        for (let j = 0; j < i; j++) {
+          const m = placed[j];
+          if (l.px < m.px + m.w + 4 && m.px < l.px + l.w + 4 && l.py < m.py + m.h + 3) l.py = m.py + m.h + 3;
+        }
+      });
+      for (let i = placed.length - 1, floorY = free.y + free.h - 6; i >= 0; i--) {
+        const l = placed[i];
+        for (let j = i + 1; j < placed.length; j++) {
+          const m = placed[j];
+          if (l.px < m.px + m.w + 4 && m.px < l.px + l.w + 4) l.py = Math.min(l.py, m.py - l.h - 3);
+        }
+        l.py = Math.max(free.y, Math.min(l.py, floorY - l.h));
+        const x = Math.round(l.px), y = Math.round(l.py);
+        if (x !== l.x || y !== l.y) { l.el.style.transform = 'translate(' + x + 'px,' + y + 'px)'; l.x = x; l.y = y; }
+        l.line.setAttribute('x1', l.ax.toFixed(1)); l.line.setAttribute('y1', l.ay.toFixed(1));
+        l.line.setAttribute('x2', (x + l.w / 2).toFixed(1)); l.line.setAttribute('y2', (y + l.h / 2).toFixed(1));
+        l.dot.setAttribute('cx', l.ax.toFixed(1)); l.dot.setAttribute('cy', l.ay.toFixed(1));
+      }
+    }
+    hud.classList.toggle('show', show > .1 || Math.abs(targetAz) > 1 || Math.abs(targetEl) > 1 || Boolean(selectedCat));
+    if (visible && (sp !== tp || live || glowing || orbiting)) raf = requestAnimationFrame(frame); else last = 0;
   }
   function request(force) {
     if (!ready || raf || (!visible && !force)) return;
@@ -1310,7 +1434,12 @@ export function mountExploded(stage, { panel } = {}) {
     resize,
     destroy() {
       disposed = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
-      canvas.remove(); labelBox.remove(); loading?.remove();
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      resetBtn.removeEventListener('click', onReset);
+      canvas.remove(); labelBox.remove(); hud.remove(); loading?.remove();
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       materials.forEach(m => m.dispose()); depthMat.dispose(); quad.dispose();
       shared.uLogo.value.dispose(); depth.dispose(); shadowTarget.dispose();
