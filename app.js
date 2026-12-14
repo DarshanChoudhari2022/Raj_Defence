@@ -243,8 +243,7 @@ function revealOnScroll() {
 }
 const portraitHero=window.matchMedia('(max-width:900px) and (orientation:portrait)');
 function heroMedia(){
- const base=portraitHero.matches?'assets/hero-film-mobile':'assets/hero-film';
- return {src:base+'.mp4?v=8',poster:base+'-poster.webp?v=8'};
+ return {src:'assets/hero-film.mp4?v=8',poster:'assets/hero-film-poster.webp?v=8'};
 }
 function home() {
  const escapeText=text=>text.replace(/&/g,'&amp;');
